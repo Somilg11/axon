@@ -1,0 +1,385 @@
+// AXON data model — Phase 0 slice of docs/axon.md §18.
+//
+// Rules that hold for every table here and every table added later:
+//   * Every tenant-scoped row carries `organizationId` AND `workspaceId`.
+//     Postgres RLS lands in Phase 2 as the backstop; the application filter is
+//     never the only defence (§8.5).
+//   * Money is an integer count of minor units (paise). Never a float, never a
+//     Decimal that a careless `Number()` can round.
+//   * External-system identifiers are stored separately from AXON ids, and are
+//     unique per workspace — two tenants may legitimately both have "ORD-1".
+//   * `updatedAt` everywhere. Append-only tables (audit, ledger) get no update.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector, pg_trgm, citext, pgcrypto]
+}
+
+// ─── Tenancy (§8.1) ─────────────────────────────────────────────────────────
+
+enum DataRegion {
+  IN
+  EU
+  US
+}
+
+enum OrganizationStatus {
+  PROVISIONING
+  ONBOARDING
+  ACTIVE
+  SUSPENDED
+  DELETION_REQUESTED
+}
+
+model Organization {
+  id        String             @id
+  name      String
+  legalName String?
+  country   String             @default("IN")
+  // Residency pins the DB shard, the object store, the queue, AND the LLM
+  // provider region. Immutable after creation without a migration (§8.5).
+  dataRegion DataRegion        @default(IN)
+  status    OrganizationStatus @default(PROVISIONING)
+  // Autonomy is earned per category; this is the hard ceiling nothing exceeds.
+  autonomyCeiling Int          @default(0)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  workspaces Workspace[]
+
+  @@map("organizations")
+}
+
+enum WorkspaceEnvironment {
+  PRODUCTION
+  STAGING
+  SANDBOX
+}
+
+model Workspace {
+  id             String               @id
+  organizationId String
+  name           String
+  environment    WorkspaceEnvironment @default(PRODUCTION)
+  settings       Json                 @default("{}")
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customers     Customer[]
+  conversations Conversation[]
+  orders        Order[]
+  payments      Payment[]
+  refunds       Refund[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@map("workspaces")
+}
+
+// ─── Customers and conversations (§18) ──────────────────────────────────────
+
+model Customer {
+  id             String  @id
+  organizationId String
+  workspaceId    String
+  externalRef    String?
+  // Email is stored hashed for lookup plus encrypted for display. Phase 2
+  // wires the per-tenant DEK; Phase 0 keeps the columns so no migration later.
+  emailHash      String?
+  email          String?
+  name           String?
+  // VIP is a HARD STOP input, never a scoring nudge (§7.4).
+  vip            Boolean @default(false)
+  attributes     Json    @default("{}")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+  orders        Order[]
+
+  @@unique([workspaceId, externalRef])
+  @@index([workspaceId, emailHash])
+  @@index([organizationId])
+  @@map("customers")
+}
+
+enum ChannelType {
+  WEB_CHAT
+  EMAIL
+  FRESHDESK
+  ZENDESK
+  API
+}
+
+enum ConversationStatus {
+  OPEN
+  PENDING
+  AWAITING_CUSTOMER
+  RESOLVED
+  CLOSED
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+model Conversation {
+  id               String             @id
+  organizationId   String
+  workspaceId      String
+  customerId       String?
+  channel          ChannelType
+  externalTicketId String?
+  subject          String?
+  status           ConversationStatus @default(OPEN)
+  priority         Priority           @default(NORMAL)
+  slaDueAt         DateTime?
+  openedAt         DateTime           @default(now())
+  closedAt         DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customer  Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  messages  Message[]
+
+  @@unique([workspaceId, channel, externalTicketId])
+  @@index([workspaceId, status, openedAt])
+  @@index([organizationId])
+  @@map("conversations")
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+  INTERNAL
+}
+
+enum AuthorType {
+  CUSTOMER
+  HUMAN_AGENT
+  AGENT
+  SYSTEM
+}
+
+model Message {
+  id             String           @id
+  organizationId String
+  workspaceId    String
+  conversationId String
+  direction      MessageDirection
+  authorType     AuthorType
+  authorId       String?
+  // `body` is the verbatim customer text — hostile input, always wrapped as
+  // data before it reaches a prompt (§5.5). `redactedBody` is what analysts,
+  // logs, and exports see without `pii_reader`.
+  body           String
+  redactedBody   String?
+  attachments    Json             @default("[]")
+  sentAt         DateTime         @default(now())
+  createdAt      DateTime         @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, sentAt])
+  @@index([organizationId])
+  @@map("messages")
+}
+
+// ─── The world the agent operates on (§22 Phase 1) ──────────────────────────
+
+enum OrderStatus {
+  CREATED
+  PAYMENT_PENDING
+  PAYMENT_FAILED
+  CONFIRMED
+  PACKED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+model Order {
+  id             String      @id
+  organizationId String
+  workspaceId    String
+  customerId     String
+  externalRef    String
+  status         OrderStatus @default(CREATED)
+  // Integer minor units. ₹4,999.00 → 499900.
+  amountMinor    Int
+  currency       String      @default("INR")
+  itemsJson      Json        @default("[]")
+  digitalGoods   Boolean     @default(false)
+  placedAt       DateTime    @default(now())
+  deliveredAt    DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customer  Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  payments  Payment[]
+  refunds   Refund[]
+
+  @@unique([workspaceId, externalRef])
+  @@index([workspaceId, status])
+  @@index([customerId])
+  @@index([organizationId])
+  @@map("orders")
+}
+
+enum PaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+model Payment {
+  id             String        @id
+  organizationId String
+  workspaceId    String
+  orderId        String
+  externalRef    String
+  status         PaymentStatus @default(CREATED)
+  amountMinor    Int
+  currency       String        @default("INR")
+  method         String?
+  // Card data never enters a prompt or a log — last four only (§13.1).
+  cardLast4      String?
+  capturedAt     DateTime?
+  failureReason  String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  workspace Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  order     Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  refunds   Refund[]
+  webhooks  WebhookDelivery[]
+
+  @@unique([workspaceId, externalRef])
+  @@index([workspaceId, status])
+  @@index([orderId])
+  @@index([organizationId])
+  @@map("payments")
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  DELIVERED
+  FAILED
+  ABANDONED
+}
+
+/// Inbound payment-provider webhooks. The canonical Phase 0 failure fixture:
+/// payment CAPTURED, webhook never delivered, order stuck at PAYMENT_FAILED —
+/// the reference scenario of docs/axon.md §23.1.
+model WebhookDelivery {
+  id             String                @id
+  organizationId String
+  workspaceId    String
+  paymentId      String
+  event          String
+  status         WebhookDeliveryStatus @default(PENDING)
+  attempts       Int                   @default(0)
+  lastError      String?
+  lastAttemptAt  DateTime?
+  deliveredAt    DateTime?
+  payload        Json                  @default("{}")
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, status])
+  @@index([organizationId])
+  @@map("webhook_deliveries")
+}
+
+enum RefundStatus {
+  REQUESTED
+  PROCESSING
+  PROCESSED
+  FAILED
+  VOIDED
+}
+
+model Refund {
+  id             String       @id
+  organizationId String
+  workspaceId    String
+  orderId        String
+  paymentId      String
+  status         RefundStatus @default(REQUESTED)
+  amountMinor    Int
+  currency       String       @default("INR")
+  reason         String?
+  // Set when a refund is issued by an agent — the compensation path needs to
+  // know which writes were autonomous (§4.1).
+  issuedByRunId  String?
+  // Idempotency key derived from (run_id, payment_id). A retry cannot
+  // double-refund (§3.3).
+  idempotencyKey String?
+  processedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  payment   Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, idempotencyKey])
+  @@index([workspaceId, status])
+  @@index([organizationId])
+  @@map("refunds")
+}
+
+// ─── Audit (§13.6) ──────────────────────────────────────────────────────────
+
+enum ActorType {
+  USER
+  API_KEY
+  AGENT
+  SYSTEM
+}
+
+/// Append-only and hash-chained. `prevHash`/`hash` make tampering detectable:
+/// altering row N invalidates every row after it. A missing audit row for a
+/// write tool call is a SEV1 (§14.1).
+model AuditLog {
+  id             String    @id
+  organizationId String?
+  workspaceId    String?
+  actorType      ActorType
+  actorId        String?
+  action         String
+  targetType     String?
+  targetId       String?
+  before         Json?
+  after          Json?
+  policyRuleId   String?
+  requestId      String?
+  ip             String?
+  userAgent      String?
+  prevHash       String?
+  hash           String
+  createdAt      DateTime  @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([targetType, targetId])
+  @@map("audit_logs")
+}
