@@ -255,8 +255,8 @@ main       ← production. Protected. Only ever merged from staging (or a hotfix
   ▲
 staging    ← release candidate. Mirrors production config. Soak here.
   ▲
-develop    ← integration. Default branch for feature work.
-  ▲
+develop    ← THE WORKING BRANCH. Feature branches are cut from it and merge
+  ▲          back into it. This is where day-to-day work lands.
 feature/*  ← one branch per unit of work, cut from develop
 fix/*      ← bug fix
 hotfix/*   ← urgent production fix: cut from MAIN, merged to main AND back down
@@ -275,11 +275,54 @@ Prefix with the phase where one applies — it makes the branch list a progress 
 
 **Before every commit:** `pnpm verify` (typecheck + lint + test + format).
 
-**CI gates** (`.github/workflows/ci.yml`) on `main`, `staging`, `develop`:
-static analysis, OpenAPI drift, tests against real Postgres and Redis services,
-and a full build. From Phase 5, the eval suite joins as a release gate.
+### CI, and why it is shaped this way
 
----
+`.github/workflows/ci.yml` runs **only on pull requests**, and how much it runs
+is decided by the branch being merged *into*:
+
+| PR target | Runs | Rationale |
+|---|---|---|
+| `develop` | lint · typecheck · format | The everyday path. Fast feedback, ~1 minute. Most defects at this stage are type errors. |
+| `staging` | + build | Before a release candidate, prove it actually compiles for production. |
+| `main` | + tests · OpenAPI drift | The full gate. Nothing reaches production unverified. |
+
+Nothing runs on `push`. A merge commit has already been validated by the PR
+that produced it, and re-running on push is the single largest source of wasted
+CI minutes in a default configuration.
+
+Further cost controls: one job rather than four (each additional job repeats
+checkout, Node setup, and install — roughly 40 seconds of pure overhead);
+`cancel-in-progress` so a force-push kills the superseded run; documentation-only
+changes skipped via `paths-ignore`; draft PRs skipped until marked ready; and
+the pnpm store plus the Turbo cache persisted between runs so unchanged
+packages replay from cache instead of rebuilding.
+
+Tests deliberately run **without service containers**. The suite stubs its edge
+dependencies and boots the real framework in-process, so starting Postgres and
+Redis would cost ~45 seconds per run for something nothing touches. When
+Phase 1 adds tests that need a real database, they come back — for that job only.
+
+### Branch protection
+
+`main` is protected: no direct pushes, so every change reaches production
+through `develop → staging → main`.
+
+Two properties of the workflow exist specifically to make that work:
+
+**The job name is static (`ci`).** Branch protection matches required status
+checks *by name*. A name interpolated from the target branch would register as
+three separate checks and a required check would never be satisfied.
+
+**Path filtering happens inside the job, not in the trigger.** A workflow
+skipped by `paths-ignore` reports no status at all, so a required check would
+sit pending forever on a documentation-only PR and block the merge. Instead the
+job always starts, asks the API which files changed, and short-circuits before
+`install` when nothing but documentation moved — the check still reports
+success, and the run costs a few seconds.
+
+Recommended settings on `main`: require a pull request, require the `ci` status
+check, require branches to be up to date, and disallow force pushes and
+deletions. The same on `staging`, minus the up-to-date requirement.
 
 ## 7. Decisions and the alternatives rejected
 

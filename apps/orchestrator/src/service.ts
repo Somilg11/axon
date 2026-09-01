@@ -14,7 +14,6 @@ const SHUTDOWN_GRACE_MS = 30_000
 export async function runService(): Promise<void> {
   const env = loadEnv(envSchema)
 
-
   const logger = createLogger({ serviceName: 'axon-orchestrator', level: env.LOG_LEVEL })
   const prisma = getPrismaClient({ databaseUrl: env.DATABASE_URL, logger })
   const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null, lazyConnect: true })

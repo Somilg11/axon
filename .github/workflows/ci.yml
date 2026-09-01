@@ -1,96 +1,171 @@
 name: CI
 
+# Runs ONLY on pull requests, and the depth of the check is decided by the
+# branch being merged INTO. Nothing runs on push — a merge has already been
+# validated by the PR that produced it, so re-running on push is the single
+# biggest waste of minutes in a default setup.
+#
+#   feature/* → develop   lint + typecheck          (fast feedback, ~1 min)
+#   develop   → staging   + build                   (does it actually compile)
+#   *         → main      + tests + OpenAPI drift   (the full gate)
+#
+# Cost controls, in order of how much they save:
+#   1. One job, not four. Every extra job repeats checkout + Node + pnpm
+#      install (~40s each), so four jobs cost ~3 minutes before any real work.
+#   2. Superseded runs are cancelled — a force-push does not leave the old run
+#      burning minutes.
+#   3. Documentation-only changes short-circuit after checkout — the check
+#      still REPORTS (required status checks on a protected branch need that),
+#      it just does no work.
+#   4. Draft PRs are skipped until marked ready.
+#   5. pnpm store and Turbo cache persist across runs; unchanged packages are
+#      replayed from cache instead of rebuilt.
+
 on:
-  push:
-    branches: [main, staging, develop]
   pull_request:
-    branches: [main, staging, develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [develop, staging, main]
+    # No `paths-ignore` here, deliberately. A skipped workflow never reports a
+    # status, so a required check on a protected branch would sit pending
+    # forever on a documentation-only PR and block the merge. Path filtering
+    # happens INSIDE the job instead, where it can still report success.
+  # Manual escape hatch: run the full suite on demand without opening a PR.
+  workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read # reading the PR's changed-file list
 
 env:
   NODE_VERSION: '22'
   PNPM_VERSION: '11.5.0'
+  # Turbo prints a progress bar to a TTY it does not have in CI.
+  TURBO_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
 
 jobs:
-  # Fast feedback: everything that needs no services runs first and in parallel
-  # with the test job, so a formatting mistake fails in ~40s instead of after a
-  # full Postgres boot.
-  static:
-    name: Static analysis
+  ci:
+    # STATIC name, deliberately. Branch protection matches required status
+    # checks by name, so a name interpolated from `github.base_ref` would
+    # register as three different checks ("develop", "staging", "main") and a
+    # required check would never be satisfied. The target branch goes in the
+    # run summary instead.
+    name: ci
+    # A draft PR is a work in progress by definition; validating it on every
+    # push is the most expensive way to tell someone what their editor already has.
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: '${{ env.PNPM_VERSION }}' }
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm db:generate
-      - name: Format check
-        run: pnpm format:check
-      - name: Lint
-        run: pnpm lint
-      - name: Typecheck
-        run: pnpm typecheck
-      - name: OpenAPI drift gate
-        run: pnpm --filter @axon/contracts check:drift
+    timeout-minutes: 15
 
-  test:
-    name: Tests
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_USER: axon
-          POSTGRES_PASSWORD: axon
-          POSTGRES_DB: axon_test
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U axon" --health-interval 5s
-          --health-timeout 5s --health-retries 20
-      redis:
-        image: redis:7-alpine
-        ports: ['6379:6379']
-        options: >-
-          --health-cmd "redis-cli ping" --health-interval 5s
-          --health-timeout 3s --health-retries 20
-    env:
-      DATABASE_URL: postgresql://axon:axon@localhost:5432/axon_test?schema=public
-      REDIS_URL: redis://localhost:6379
-      NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      # Ask the API which files changed rather than deepening the clone. One
+      # request, no extra git history, and it works on the merge commit that
+      # `pull_request` checks out.
+      - name: Detect documentation-only change
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FILES=$(gh pr view ${{ github.event.pull_request.number }} \
+            --repo "$GITHUB_REPOSITORY" --json files --jq '.files[].path')
+          CODE=$(echo "$FILES" | grep -vE '(\.md$|^docs/|^\.vscode/|^LICENSE$)' || true)
+          if [ -z "$CODE" ]; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+            echo "Documentation-only change — reporting success without building." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # ── Decide the depth of this run from the target branch ──────────────
+      - name: Resolve check level
+        id: level
+        if: steps.scope.outputs.docs_only != 'true'
+        run: |
+          BASE="${{ github.base_ref }}"
+          # workflow_dispatch has no base_ref — treat a manual run as a full gate.
+          case "${BASE:-main}" in
+            develop) LINT=true; BUILD=false; TEST=false ;;
+            staging) LINT=true; BUILD=true;  TEST=false ;;
+            main)    LINT=true; BUILD=true;  TEST=true  ;;
+            *)       LINT=true; BUILD=true;  TEST=true  ;;
+          esac
+          {
+            echo "lint=$LINT"
+            echo "build=$BUILD"
+            echo "test=$TEST"
+          } >> "$GITHUB_OUTPUT"
+          echo "Target: ${BASE:-main} → lint=$LINT build=$BUILD test=$TEST" >> "$GITHUB_STEP_SUMMARY"
+
       - uses: pnpm/action-setup@v4
-        with: { version: '${{ env.PNPM_VERSION }}' }
+        if: steps.scope.outputs.docs_only != 'true'
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
       - uses: actions/setup-node@v4
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm db:generate
-      - name: Migrate test database
-        run: pnpm --filter @axon/db migrate:deploy
-      - name: Unit and integration tests
+
+      - name: Install
+        if: steps.scope.outputs.docs_only != 'true'
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      # Turbo's local cache makes an unchanged package a cache replay instead of
+      # a rebuild. Keyed on the lockfile plus the commit, restoring from any
+      # earlier run on this branch.
+      - name: Restore Turbo cache
+        if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            turbo-${{ runner.os }}-
+
+      # Prisma's generated client is a type dependency of almost everything, so
+      # typecheck cannot run without it.
+      - name: Generate Prisma client
+        if: steps.scope.outputs.docs_only != 'true'
+        run: pnpm db:generate
+
+      # ── develop and above ────────────────────────────────────────────────
+      - name: Lint
+        if: steps.level.outputs.lint == 'true'
+        run: pnpm lint
+
+      - name: Typecheck
+        if: steps.level.outputs.lint == 'true'
+        run: pnpm typecheck
+
+      - name: Format check
+        if: steps.level.outputs.lint == 'true'
+        run: pnpm format:check
+
+      # ── staging and above ────────────────────────────────────────────────
+      - name: Build
+        if: steps.level.outputs.build == 'true'
+        run: pnpm build
+
+      # ── main only ────────────────────────────────────────────────────────
+      # Tests run without service containers: the suite stubs its edge
+      # dependencies and boots the real framework in-process. Spinning up
+      # Postgres and Redis for tests that never touch them costs ~45s a run for
+      # nothing. Add them back here when Phase 1 introduces tests that need them.
+      - name: Tests
+        if: steps.level.outputs.test == 'true'
         run: pnpm test
 
-  build:
-    name: Build
-    runs-on: ubuntu-latest
-    needs: [static]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: '${{ env.PNPM_VERSION }}' }
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm db:generate
-      - run: pnpm build
+      - name: OpenAPI drift gate
+        if: steps.level.outputs.test == 'true'
+        run: pnpm --filter @axon/contracts check:drift

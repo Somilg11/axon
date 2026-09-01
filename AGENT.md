@@ -5,12 +5,12 @@ Read this before writing code. It encodes decisions that are expensive to revers
 
 **Canonical documents**
 
-| File | What it is |
-|---|---|
-| `docs/axon.md` | The product and system specification. The *what*. Cite sections as §N. |
-| `docs/phases.md` | The build plan. The *order*. Every change belongs to a phase. |
-| `docs/architecture.md` | The *how* — layering, boundaries, and the reasoning behind each. |
-| `AGENT.md` | This file. Conventions and hard rules. |
+| File                   | What it is                                                             |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `docs/axon.md`         | The product and system specification. The _what_. Cite sections as §N. |
+| `docs/phases.md`       | The build plan. The _order_. Every change belongs to a phase.          |
+| `docs/architecture.md` | The _how_ — layering, boundaries, and the reasoning behind each.       |
+| `AGENT.md`             | This file. Conventions and hard rules.                                 |
 
 ---
 
@@ -103,17 +103,17 @@ apps/orchestrator ──► apps/mcp-gateway ──┘        (the only path to 
 
 Package ownership:
 
-| Package | Owns |
-|---|---|
-| `@axon/core` | Errors, Result, ids, clock, money, redaction, retry, breaker, env |
-| `@axon/telemetry` | Logger, OTel, metrics, ambient request/run context |
-| `@axon/contracts` | Zod schemas → OpenAPI → SDK. The API's source of truth |
-| `@axon/db` | Prisma client, tenant scoping, health checks |
-| `@axon/llm` | Provider registry, routing, failover, pricing, usage |
-| `@axon/policy` | Risk classes, autonomy levels, confidence *(Phase 8)* |
-| `@axon/knowledge` | Chunking, embedding, hybrid retrieval *(Phase 7)* |
-| `@axon/agents` | Prompts + output schemas, versioned *(Phase 5+)* |
-| `@axon/auth` | Sessions, RBAC evaluation *(Phase 2)* |
+| Package           | Owns                                                              |
+| ----------------- | ----------------------------------------------------------------- |
+| `@axon/core`      | Errors, Result, ids, clock, money, redaction, retry, breaker, env |
+| `@axon/telemetry` | Logger, OTel, metrics, ambient request/run context                |
+| `@axon/contracts` | Zod schemas → OpenAPI → SDK. The API's source of truth            |
+| `@axon/db`        | Prisma client, tenant scoping, health checks                      |
+| `@axon/llm`       | Provider registry, routing, failover, pricing, usage              |
+| `@axon/policy`    | Risk classes, autonomy levels, confidence _(Phase 8)_             |
+| `@axon/knowledge` | Chunking, embedding, hybrid retrieval _(Phase 7)_                 |
+| `@axon/agents`    | Prompts + output schemas, versioned _(Phase 5+)_                  |
+| `@axon/auth`      | Sessions, RBAC evaluation _(Phase 2)_                             |
 
 ---
 
@@ -145,7 +145,12 @@ Package ownership:
 ## 7. Git
 
 Branches: `main` (production) ← `staging` ← `develop` ← `feature/*`.
-See `docs/architecture.md` § Branching for the full model.
+**`develop` is the working branch** — cut feature branches from it, PR back into
+it. See `docs/architecture.md` § 6 for the full model.
+
+CI depth is decided by the PR's target branch: `develop` runs lint + typecheck,
+`staging` adds build, `main` adds tests and the OpenAPI drift gate. Nothing runs
+on push.
 
 - Conventional Commits: `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `perf:`, `ci:`.
 - Scope by package: `feat(llm): add Gemini failover`.
