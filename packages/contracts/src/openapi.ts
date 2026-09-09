@@ -15,6 +15,7 @@ import type { OpenAPIObject } from 'openapi3-ts/oas31'
 import { z } from 'zod'
 import { healthResponse } from './common/health.js'
 import { problemDetails } from './common/primitives.js'
+import { registerV1Paths } from './v1/openapi-paths.js'
 
 extendZodWithOpenApi(z)
 
@@ -50,6 +51,8 @@ registry.registerPath({
   },
 })
 
+registerV1Paths(registry)
+
 export function buildOpenApiDocument(): OpenAPIObject {
   const generator = new OpenApiGeneratorV31(registry.definitions)
   return generator.generateDocument({
@@ -61,6 +64,13 @@ export function buildOpenApiDocument(): OpenAPIObject {
         'Autonomous Experience & Resolution Network. Errors are RFC 9457 problem+json; switch on `code`, not on HTTP status.',
     },
     servers: [{ url: '/v1' }],
-    tags: [{ name: 'System', description: 'Health and diagnostics' }],
+    tags: [
+      { name: 'System', description: 'Health and diagnostics' },
+      { name: 'Conversations', description: 'Tickets and messages' },
+      { name: 'Customers', description: 'Customer records' },
+      { name: 'Orders', description: 'Orders and their lifecycle' },
+      { name: 'Payments', description: 'Payments, ledger, and webhook recovery' },
+      { name: 'Refunds', description: 'Refund eligibility and issuance' },
+    ],
   })
 }

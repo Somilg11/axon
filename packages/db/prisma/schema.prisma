@@ -38,18 +38,18 @@ enum OrganizationStatus {
 }
 
 model Organization {
-  id        String             @id
-  name      String
-  legalName String?
-  country   String             @default("IN")
+  id              String             @id
+  name            String
+  legalName       String?
+  country         String             @default("IN")
   // Residency pins the DB shard, the object store, the queue, AND the LLM
   // provider region. Immutable after creation without a migration (§8.5).
-  dataRegion DataRegion        @default(IN)
-  status    OrganizationStatus @default(PROVISIONING)
+  dataRegion      DataRegion         @default(IN)
+  status          OrganizationStatus @default(PROVISIONING)
   // Autonomy is earned per category; this is the hard ceiling nothing exceeds.
-  autonomyCeiling Int          @default(0)
-  createdAt DateTime           @default(now())
-  updatedAt DateTime           @updatedAt
+  autonomyCeiling Int                @default(0)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
   workspaces Workspace[]
 
@@ -71,12 +71,17 @@ model Workspace {
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
 
-  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  customers     Customer[]
-  conversations Conversation[]
-  orders        Order[]
-  payments      Payment[]
-  refunds       Refund[]
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customers          Customer[]
+  conversations      Conversation[]
+  orders             Order[]
+  payments           Payment[]
+  refunds            Refund[]
+  shipments          Shipment[]
+  subscriptions      Subscription[]
+  transactions       Transaction[]
+  knowledgeDocuments KnowledgeDocument[]
+  idempotencyKeys    IdempotencyKey[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -86,7 +91,7 @@ model Workspace {
 // ─── Customers and conversations (§18) ──────────────────────────────────────
 
 model Customer {
-  id             String  @id
+  id             String   @id
   organizationId String
   workspaceId    String
   externalRef    String?
@@ -96,14 +101,15 @@ model Customer {
   email          String?
   name           String?
   // VIP is a HARD STOP input, never a scoring nudge (§7.4).
-  vip            Boolean @default(false)
-  attributes     Json    @default("{}")
+  vip            Boolean  @default(false)
+  attributes     Json     @default("{}")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   conversations Conversation[]
   orders        Order[]
+  subscriptions Subscription[]
 
   @@unique([workspaceId, externalRef])
   @@index([workspaceId, emailHash])
@@ -228,10 +234,11 @@ model Order {
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  customer  Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customer  Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
   payments  Payment[]
   refunds   Refund[]
+  shipments Shipment[]
 
   @@unique([workspaceId, externalRef])
   @@index([workspaceId, status])
@@ -266,10 +273,11 @@ model Payment {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  workspace Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  order     Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  refunds   Refund[]
-  webhooks  WebhookDelivery[]
+  workspace    Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  order        Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  refunds      Refund[]
+  webhooks     WebhookDelivery[]
+  transactions Transaction[]
 
   @@unique([workspaceId, externalRef])
   @@index([workspaceId, status])
@@ -346,6 +354,210 @@ model Refund {
   @@index([workspaceId, status])
   @@index([organizationId])
   @@map("refunds")
+}
+
+// ─── Money movement, fulfilment, and entitlements ───────────────────────────
+
+enum TransactionType {
+  AUTHORIZE
+  CAPTURE
+  REFUND
+  CHARGEBACK
+  ADJUSTMENT
+}
+
+/// Append-only ledger of money movement against a payment.
+///
+/// `Payment.status` is a *projection* — convenient, and what most callers read.
+/// This table is the record it is derived from. The distinction matters for the
+/// question the investigation agent actually has to answer: not "was this
+/// refunded" but "how much of it, when, and by which attempt". A status column
+/// cannot answer that; two partial refunds and a chargeback collapse into one
+/// enum value and the history is gone.
+model Transaction {
+  id             String          @id
+  organizationId String
+  workspaceId    String
+  paymentId      String
+  type           TransactionType
+  /// Signed: captures are positive, refunds and chargebacks negative. Summing
+  /// the column gives the net position without a CASE expression.
+  amountMinor    Int
+  currency       String          @default("INR")
+  externalRef    String?
+  /// Set when an agent caused this movement, so compensation can find its own
+  /// writes without guessing (§4.1).
+  runId          String?
+  metadata       Json            @default("{}")
+  occurredAt     DateTime        @default(now())
+  createdAt      DateTime        @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  payment   Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, occurredAt])
+  @@index([workspaceId, type])
+  @@index([organizationId])
+  @@map("transactions")
+}
+
+enum ShipmentStatus {
+  PENDING
+  PICKED_UP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED
+  RETURNED
+}
+
+model Shipment {
+  id               String         @id
+  organizationId   String
+  workspaceId      String
+  orderId          String
+  carrier          String
+  trackingRef      String?
+  status           ShipmentStatus @default(PENDING)
+  shippedAt        DateTime?
+  deliveredAt      DateTime?
+  /// Last time the carrier reported anything. A shipment IN_TRANSIT whose last
+  /// checkpoint is nine days old is the "where is my order" ticket, and it is
+  /// invisible if you only look at `status`.
+  lastCheckpointAt DateTime?
+  expectedBy       DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, carrier, trackingRef])
+  @@index([workspaceId, status])
+  @@index([orderId])
+  @@index([organizationId])
+  @@map("shipments")
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  PAUSED
+  CANCELLED
+  EXPIRED
+}
+
+model Subscription {
+  id                 String             @id
+  organizationId     String
+  workspaceId        String
+  customerId         String
+  plan               String
+  status             SubscriptionStatus @default(TRIALING)
+  amountMinor        Int
+  currency           String             @default("INR")
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  /// Cancel at period end rather than immediately — the distinction customers
+  /// care about, and the one a naive "cancel" tool destroys.
+  cancelAtPeriodEnd  Boolean            @default(false)
+  cancelledAt        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customer  Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+  @@index([customerId])
+  @@index([organizationId])
+  @@map("subscriptions")
+}
+
+enum KnowledgeDocumentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+/// Policy and help-centre source documents.
+///
+/// Phase 1 stores them and nothing more — no chunking, no embeddings, no
+/// retrieval. Phase 7 adds `kb_chunks`, `kb_constraints`, and hybrid search on
+/// top. What matters now is `effectiveFrom`/`effectiveTo`: a refund must be
+/// judged against the policy in force on the ORDER date, not today's (§6), and
+/// retrofitting effective dating onto a corpus is far worse than carrying two
+/// nullable columns from the start.
+model KnowledgeDocument {
+  id             String                  @id
+  organizationId String
+  workspaceId    String
+  title          String
+  sourceType     String                  @default("markdown")
+  sourceRef      String?
+  content        String
+  /// Content hash, so a re-sync that changes nothing does not create a version.
+  checksum       String
+  status         KnowledgeDocumentStatus @default(DRAFT)
+  effectiveFrom  DateTime?
+  effectiveTo    DateTime?
+  metadata       Json                    @default("{}")
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, sourceType, sourceRef])
+  @@index([workspaceId, status])
+  @@index([organizationId])
+  @@map("knowledge_documents")
+}
+
+// ─── Idempotency (§21) ──────────────────────────────────────────────────────
+
+enum IdempotencyStatus {
+  IN_FLIGHT
+  COMPLETED
+}
+
+/// Records the outcome of every creating or charging POST, keyed by the
+/// caller's `Idempotency-Key`.
+///
+/// Three properties, each of which exists because of a specific failure:
+///
+///  * **`requestHash`** — the same key with a *different* body is a caller bug
+///    (a reused key, or a retry that mutated its payload). Returning the first
+///    response would silently drop the second request, so it is rejected.
+///  * **`IN_FLIGHT`** — inserted before the work runs. A concurrent duplicate
+///    hits the unique constraint and is told to retry rather than executing a
+///    second refund in parallel. Without this row, idempotency only protects
+///    against *sequential* retries, which is not the case that hurts.
+///  * **`expiresAt`** — keys are retained long enough to cover any sane retry
+///    window, then swept. This table would otherwise grow forever.
+model IdempotencyKey {
+  id             String            @id
+  organizationId String
+  workspaceId    String
+  key            String
+  /// Method + path, so the same key on a different endpoint is a different
+  /// operation rather than a false hit.
+  endpoint       String
+  requestHash    String
+  status         IdempotencyStatus @default(IN_FLIGHT)
+  responseStatus Int?
+  responseBody   Json?
+  resourceId     String?
+  createdAt      DateTime          @default(now())
+  completedAt    DateTime?
+  expiresAt      DateTime
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, endpoint, key])
+  @@index([expiresAt])
+  @@index([organizationId])
+  @@map("idempotency_keys")
 }
 
 // ─── Audit (§13.6) ──────────────────────────────────────────────────────────

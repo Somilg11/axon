@@ -9,6 +9,12 @@ name: CI
 #   develop   → staging   + build                   (does it actually compile)
 #   *         → main      + tests + OpenAPI drift   (the full gate)
 #
+# Tests live in a SEPARATE job because they need a Postgres service container,
+# and a service container starts for the whole job whether or not a step uses
+# it. Keeping it out of the common path means a feature → develop PR never pays
+# for a database it does not touch. The job is skipped rather than absent on
+# those runs, so a required status check is still satisfied.
+#
 # Cost controls, in order of how much they save:
 #   1. One job, not four. Every extra job repeats checkout + Node + pnpm
 #      install (~40s each), so four jobs cost ~3 minutes before any real work.
@@ -93,17 +99,16 @@ jobs:
           BASE="${{ github.base_ref }}"
           # workflow_dispatch has no base_ref — treat a manual run as a full gate.
           case "${BASE:-main}" in
-            develop) LINT=true; BUILD=false; TEST=false ;;
-            staging) LINT=true; BUILD=true;  TEST=false ;;
-            main)    LINT=true; BUILD=true;  TEST=true  ;;
-            *)       LINT=true; BUILD=true;  TEST=true  ;;
+            develop) LINT=true; BUILD=false ;;
+            staging) LINT=true; BUILD=true  ;;
+            main)    LINT=true; BUILD=true  ;;
+            *)       LINT=true; BUILD=true  ;;
           esac
           {
             echo "lint=$LINT"
             echo "build=$BUILD"
-            echo "test=$TEST"
           } >> "$GITHUB_OUTPUT"
-          echo "Target: ${BASE:-main} → lint=$LINT build=$BUILD test=$TEST" >> "$GITHUB_STEP_SUMMARY"
+          echo "Target: ${BASE:-main} → lint=$LINT build=$BUILD" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: pnpm/action-setup@v4
         if: steps.scope.outputs.docs_only != 'true'
@@ -157,15 +162,83 @@ jobs:
         if: steps.level.outputs.build == 'true'
         run: pnpm build
 
-      # ── main only ────────────────────────────────────────────────────────
-      # Tests run without service containers: the suite stubs its edge
-      # dependencies and boots the real framework in-process. Spinning up
-      # Postgres and Redis for tests that never touch them costs ~45s a run for
-      # nothing. Add them back here when Phase 1 introduces tests that need them.
+  # ── main only ──────────────────────────────────────────────────────────────
+  # Phase 1's suite is integration-first: transition guards, refund arithmetic,
+  # and idempotency are enforced partly by Postgres itself (a unique index is
+  # what makes concurrent duplicate requests safe), so mocking the database
+  # would verify the mock and prove nothing.
+  test:
+    name: test
+    if: |
+      github.event.pull_request.draft != true &&
+      (github.base_ref == 'main' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: axon
+          POSTGRES_PASSWORD: axon
+          POSTGRES_DB: axon_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U axon" --health-interval 5s
+          --health-timeout 5s --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://axon:axon@localhost:5432/axon_test?schema=public
+      REDIS_URL: redis://localhost:6379
+      NODE_ENV: test
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Detect documentation-only change
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FILES=$(gh pr view ${{ github.event.pull_request.number }} \
+            --repo "$GITHUB_REPOSITORY" --json files --jq '.files[].path')
+          CODE=$(echo "$FILES" | grep -vE '(\.md$|^docs/|^\.vscode/|^LICENSE$)' || true)
+          if [ -z "$CODE" ]; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.scope.outputs.docs_only != 'true'
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        if: steps.scope.outputs.docs_only != 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install
+        if: steps.scope.outputs.docs_only != 'true'
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Generate Prisma client
+        if: steps.scope.outputs.docs_only != 'true'
+        run: pnpm db:generate
+
+      - name: Migrate test database
+        if: steps.scope.outputs.docs_only != 'true'
+        run: pnpm --filter @axon/db exec prisma migrate deploy
+
       - name: Tests
-        if: steps.level.outputs.test == 'true'
+        if: steps.scope.outputs.docs_only != 'true'
         run: pnpm test
 
       - name: OpenAPI drift gate
-        if: steps.level.outputs.test == 'true'
+        if: steps.scope.outputs.docs_only != 'true'
         run: pnpm --filter @axon/contracts check:drift

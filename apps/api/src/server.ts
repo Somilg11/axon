@@ -18,13 +18,26 @@ import underPressure from '@fastify/under-pressure'
 import Fastify from 'fastify'
 import type { Redis } from 'ioredis'
 import type { PrismaClient } from '@axon/db'
+import { buildOpenApiDocument } from '@axon/contracts'
 import type { Logger } from '@axon/telemetry'
+import { systemClock, type Clock } from '@axon/core'
 import { type ApiEnv, corsOrigins } from './env.js'
 import errorHandler from './plugins/error-handler.js'
+import idempotency from './plugins/idempotency.js'
 import observability from './plugins/observability.js'
 import requestContext from './plugins/request-context.js'
+import tenantContext from './plugins/tenant-context.js'
 import { healthRoutes } from './routes/health.js'
 import { metricsRoutes } from './routes/metrics.js'
+import { v1Routes } from './routes/v1/index.js'
+import {
+  ConversationService,
+  CustomerService,
+  OrderService,
+  PaymentService,
+  RefundService,
+  createServiceContext,
+} from './services/index.js'
 
 export interface AxonServices {
   env: ApiEnv
@@ -37,11 +50,26 @@ export interface AxonServices {
    * in-memory store, which is correct for a single dev process and for tests.
    */
   rateLimitRedis?: Redis
+  /** Injected so tests can drive refund windows and SLA timers deterministically. */
+  clock?: Clock
+}
+
+/**
+ * Services are constructed once and shared. They hold no per-request state —
+ * the tenant scope is passed in on every call rather than stored — so a single
+ * instance is safe and avoids rebuilding five objects per request.
+ */
+export interface AxonServiceRegistry {
+  customers: CustomerService
+  orders: OrderService
+  payments: PaymentService
+  refunds: RefundService
+  conversations: ConversationService
 }
 
 declare module 'fastify' {
   interface FastifyInstance {
-    axon: AxonServices
+    axon: AxonServices & { services: AxonServiceRegistry }
   }
 }
 
@@ -51,16 +79,32 @@ export async function buildServer(services: AxonServices, logger: Logger) {
     loggerInstance: logger,
     // The request id comes from our own plugin, so Fastify's generator is off.
     genReqId: () => '',
-    // Deprecated in Fastify 5, removed in 6 — migrate to `logController` at the
-    // upgrade. Request logging is ours (plugins/observability.ts) so it carries
-    // the route template and skips health probes.
+    // Request logging is ours (plugins/observability.ts) so that it carries the
+    // route TEMPLATE rather than the raw URL and skips health probes; Fastify's
+    // own per-request lines would duplicate it at higher cardinality.
+    //
+    // Deprecated in Fastify 5 in favour of a `logController` class, and removed
+    // in 6. The replacement is not adopted yet because Fastify's type for that
+    // option describes an instance while its runtime expects a constructor —
+    // migrating today needs a cast that would silently break on the upgrade
+    // that makes it mandatory. Revisit at Fastify 6.
     disableRequestLogging: true,
     trustProxy: true,
     bodyLimit: 1_048_576, // 1 MiB. Attachments go to object storage, not JSON.
     ajv: { customOptions: { removeAdditional: false, allErrors: true } },
   })
 
-  app.decorate('axon', services)
+  const serviceContext = createServiceContext(services.prisma, services.clock ?? systemClock)
+  app.decorate('axon', {
+    ...services,
+    services: {
+      customers: new CustomerService(serviceContext),
+      orders: new OrderService(serviceContext),
+      payments: new PaymentService(serviceContext),
+      refunds: new RefundService(serviceContext),
+      conversations: new ConversationService(serviceContext),
+    },
+  })
 
   await app.register(requestContext)
   await app.register(errorHandler)
@@ -94,14 +138,25 @@ export async function buildServer(services: AxonServices, logger: Logger) {
   await app.register(healthRoutes)
   await app.register(metricsRoutes)
 
-  // Everything tenant-facing lives under /v1 (§21). Phase 1 fills this in.
+  // Everything tenant-facing lives under /v1 (§21).
   await app.register(
     async (instance) => {
-      instance.get('/', async () => ({
+      // Order matters: tenant scope must be resolved before idempotency, which
+      // keys its records by workspace.
+      await instance.register(tenantContext)
+      await instance.register(idempotency)
+
+      instance.get('/', { config: { tenantOptional: true } }, async () => ({
         service: 'axon-api',
         version: services.env.SERVICE_VERSION,
-        docs: '/v1/openapi.json',
+        openapi: '/v1/openapi.json',
       }))
+
+      instance.get('/openapi.json', { config: { tenantOptional: true } }, async () =>
+        buildOpenApiDocument(),
+      )
+
+      await instance.register(v1Routes)
     },
     { prefix: '/v1' },
   )
