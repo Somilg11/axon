@@ -274,6 +274,12 @@ Phased plan in [`docs/phases.md`](./docs/phases.md). Specification in
 | 13    | Commercial + compliance            |             |
 | 14    | Scale                              |             |
 
+**Shipped in Phase 1:** guarded state machines for every entity (`@axon/domain`) ·
+append-only transaction ledger with money aggregates derived from it, never stored ·
+refund eligibility returning every violation in one pass · `/v1` API with cursor pagination
+and `Idempotency-Key` on creating endpoints · tenant scoping on every route · 17 documented
+OpenAPI paths · 101 tests including an end-to-end resolution over HTTP.
+
 **Shipped in Phase 0:** Turborepo workspace · Docker infrastructure · error
 taxonomy with RFC 9457 · PII redaction at the emitter · OpenTelemetry, Prometheus
 and structured logging · three-provider LLM router with failover, circuit

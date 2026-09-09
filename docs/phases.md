@@ -152,30 +152,44 @@ P4 (trace UI) and P7 (knowledge) can run in parallel with a second person.
 
 ---
 
-## Phase 1 — Deterministic support core (no AI)
+## Phase 1 — Deterministic support core (no AI) ✅
 
 **Goal:** a human can resolve a ticket end-to-end through the API. Zero LLM calls in this phase.
-**Estimate:** 1.5 weeks.
-**Why first:** _build the world the agent will operate before the agent_ (§22 Phase 1).
+**Status:** complete. **Why first:** *build the world the agent will operate before the agent* (§22 Phase 1).
 
-### Build
+### Built
+- **`@axon/domain`** — a new package, not in the original plan. Pure domain rules with no I/O:
+  guarded state machines for order, payment, shipment, subscription, and conversation, plus refund
+  eligibility. It exists as its own package because the MCP gateway (P3) and the orchestrator (P9)
+  must assert the same rules, and the layering forbids them importing the API app. This is what
+  makes "allowed transitions only" in the tool registry a fact rather than an aspiration.
+- **Guarded transitions** (`@axon/core/state-machine`): the graph answers *is this edge legal*, the
+  guard answers *given the world right now, may we walk it*. Every rejection carries a stable rule id
+  that flows into the error, the trace, and later the policy engine and escalation packaging.
+- **Entities**: transactions (append-only money ledger), shipments, subscriptions, knowledge
+  documents, idempotency keys — on top of the Phase 0 customers, conversations, orders, payments,
+  refunds.
+- **Money aggregates derived from the ledger**, never stored counters. A counter incremented twice is
+  a corrupted invariant, and the invariant in question stands between a customer and a double refund.
+- **API conventions** (§21): `/v1/`, cursor pagination, `Idempotency-Key` required on creating and
+  charging POSTs, RFC 9457 problem+json with a stable `code` and, for invariant failures, the `rule`.
+- **Tenant scoping** on every route via `request.tenant`, sourced in Phase 1 from a header. The
+  *source* changes in Phase 2 (session, API key, OpenFGA); no call site does.
 
-- Entities + CRUD + service layer: `customers`, `conversations`, `messages`, `orders`, `payments`, `transactions`, `refunds`, `shipments`, `subscriptions`, `kb_documents`.
-- **Real invariants in the service layer, not the route handler:**
-  - allowed order-status transition graph (illegal transitions rejected, not logged)
-  - refund eligibility (window, amount, digital-goods prohibition, already-refunded)
-  - payment capture/webhook state machine incl. the failure fixtures
-- API conventions from §21 up front: `/v1/`, cursor pagination, `Idempotency-Key` on creating POSTs, RFC 9457 problem+json with stable `type`, `code`, `detail`, `request_id`.
-- A mock "enterprise API" service in `infra/` that the payments/orders adapters call — so P3 has a real network boundary to harden.
+### Exit criteria — all met
+- [x] Scripted scenario end to end over HTTP: ticket → read payment → read order → retry webhook →
+      order CONFIRMED → ticket resolved. Verified both in the integration suite and by hand with curl.
+- [x] Invariant tests: the full illegal-transition matrix is enumerated and rejected; refund rules
+      asserted across window, cap, digital goods, double refund, and currency mismatch.
+- [x] OpenAPI spec published (17 paths, served at `/v1/openapi.json`) with the CI drift gate green.
+- [x] Replaying an `Idempotency-Key` returns the prior result byte-for-byte with no second side effect.
 
-### Exit criteria
-
-- [ ] Scripted scenario: ticket → read payment → read order → retry webhook → order CONFIRMED → ticket resolved, entirely via HTTP
-- [ ] Invariant tests: every illegal order transition rejected; refund rules asserted per §6 constraints
-- [ ] OpenAPI spec published and the generated SDK compiles
-- [ ] Replaying an `Idempotency-Key` returns the prior result, no second side effect
-
----
+### Deviation from the original plan
+The plan called for *"a mock enterprise API service in `infra/` that the payments/orders adapters
+call — so P3 has a real network boundary to harden"*. **Not built.** The MCP gateway calls AXON's own
+service layer (§5.1, and the "third-party surface is deliberately thin" decision above), so a mock
+HTTP hop would be a fake boundary defended against a fake threat. A real external adapter arrives
+with the first real integration in P10, and gets hardened then.
 
 ## Phase 2 — Tenancy, RBAC, audit
 

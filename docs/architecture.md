@@ -162,12 +162,77 @@ second provider to reproduce it hides a regression behind a bill.
 *An auth failure does fail over.* A revoked key on one provider is a
 configuration problem with one vendor, not a reason to take a step down.
 
-### 2.5 `@axon/db` — tenant scoping as a type, then as a policy
+### 2.5 `@axon/domain` — the rules, with no I/O
+
+Guarded state machines (order, payment, shipment, subscription, conversation)
+and refund eligibility. Pure functions over plain data: no database, no clock of
+its own, no network.
+
+It is a package rather than a folder in `apps/api` because three processes must
+enforce the same rules — the API, the MCP gateway (P3), and the orchestrator
+(P9) — and the layering rule forbids the latter two importing an app. That is
+also what makes `update_order_status`'s "allowed transitions only" (§5.4) a
+fact: the tool asserts against this table rather than restating it.
+
+Two distinctions the design turns on:
+
+**Graph vs. guard.** The transition map answers *is this edge legal* — static,
+enumerable, testable in isolation. A guard answers *given the world right now,
+may we walk it* — needs context, and is where the interesting bugs live. Keeping
+them apart is why `allowedFrom()` can drive a UI while `assert()` still refuses
+a cancel on a shipped parcel.
+
+**Rule ids are a product surface.** Every rejection carries a stable, dot-scoped
+id (`order.confirm_requires_capture`, `refund.window_expired`). It reaches the
+HTTP problem body, the trace, the approval card, and — from Phase 11 — the eval
+set. A free-text reason cannot be aggregated, cannot drive a playbook, and
+cannot be asserted on.
+
+**Eligibility returns every violation, not the first.** A caller that stops at
+the first failure produces "window expired", the agent proposes a workaround,
+and the second reason surfaces only on the next attempt. The approval card
+(§9.4) and the escalation packaging (§4.2) both need the whole picture in one
+pass.
+
+### 2.6 `@axon/db` — tenant scoping as a type, then as a policy
 
 Phase 0 provides `tenantWhere()` and `assertTenantOwnership()`. Phase 2 adds
 Postgres RLS and the CI lint rule that fails a raw query missing
 `organizationId`. Neither layer is load-bearing alone — that is the point of
 defence in depth (§8.5).
+
+### 2.7 The API's Phase 1 conventions
+
+**Money totals are derived, never stored.** `capturedMinor` and `refundedMinor`
+are computed from the `transactions` ledger on every read. A stored counter that
+is incremented twice is a corrupted invariant, and this is the invariant
+standing between a customer and a double refund. The status columns on `payment`
+and `order` are *projections* recomputed from the ledger, so they cannot drift
+from it.
+
+**Idempotency is written before the work, not after.** The record is inserted as
+`IN_FLIGHT` ahead of execution, so a concurrent duplicate loses the race on a
+unique index instead of running a second refund in parallel. Recording the key
+only on success protects against sequential retries — which is not the case that
+hurts. The request body is hashed, so the same key with a different payload is
+rejected rather than silently answered with the first response; and a failed
+request releases the key, because locking it on a 500 turns a transient error
+into a permanent one.
+
+**Cursor pagination only.** Offset pagination scans O(offset) rows and — worse —
+skips or duplicates records when rows are inserted mid-walk, which in a support
+queue is constantly. The cursor is the row id; AXON ids are ULIDs, so they sort
+by creation time and need no compound sort key. The cursor is validated as a
+real id rather than merely decoded, because base64 decoding is total: an
+unvalidated cursor reaches the database as a nonexistent id and the query
+quietly returns page one forever.
+
+**Detail responses carry what a caller needs to reason.** `GET /orders/{id}`
+returns the money aggregates, the legal next states, and the reason each blocked
+action is blocked. That shape exists for the investigation agent as much as for
+the UI: the reference scenario turns on noticing that `status` and
+`capturedMinor` disagree, and that comparison is impossible if a caller has to
+make three requests and correlate them.
 
 ---
 
@@ -233,7 +298,11 @@ start and expensive to retrofit:
 | Validate config at boot | `@axon/core/env` | 0 |
 | Postinstall scripts blocked by default | `pnpm-workspace.yaml` allowlist | 0 |
 | Security headers, CORS allowlist, body limit | `apps/api` | 0 |
-| Tenant scoping + RLS + per-tenant keys | `@axon/db`, Postgres | 2 |
+| Tenant scoping on every route | `@axon/api` (`request.tenant`) | 1 |
+| Domain invariants enforced outside handlers | `@axon/domain` | 1 |
+| Idempotency on creating/charging endpoints | `@axon/api` | 1 |
+| Message bodies redacted on write | `@axon/api` | 1 |
+| Postgres RLS + per-tenant keys | `@axon/db`, Postgres | 2 |
 | Relationship authorization (OpenFGA) | `@axon/auth` | 2 |
 | Hash-chained append-only audit log | `audit_logs` | 2 |
 | Deny-by-default tool authorization | `apps/mcp-gateway` | 3 |

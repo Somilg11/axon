@@ -16,7 +16,8 @@ Read this before writing code. It encodes decisions that are expensive to revers
 
 ## 1. Current state
 
-**Phase 0 (Foundation) is complete.** Phase 1 (deterministic support core, no AI) is next.
+**Phases 0 (Foundation) and 1 (deterministic support core, no AI) are complete.**
+Phase 2 (tenancy, RBAC, audit) is next.
 
 Do not build a later phase's feature early. The ordering is not bureaucratic: the
 MCP gateway is testable with no LLM in the loop precisely because the world it
@@ -83,6 +84,20 @@ specific, known production failure.
 10. **The model proposes; the policy engine permits.** Authority is structural,
     not textual. No prompt phrasing may raise a cap, because caps are enforced
     in the gateway against live state, outside the model (§5.5).
+
+11. **Domain rules live in `@axon/domain`, never in a route handler.** The API,
+    the MCP gateway, and the orchestrator all mutate the same entities; a rule
+    enforced in a handler is a rule the other two callers do not have. Every
+    rejection carries a stable `rule` id — it is a product surface, not a
+    string, and it reaches the trace, the approval card, and the eval set.
+
+12. **Money totals are derived from the `transactions` ledger, never stored.**
+    A counter incremented twice is a corrupted invariant, and this particular
+    invariant is what stands between a customer and a double refund.
+
+13. **Creating and charging endpoints require `Idempotency-Key`.** The record is
+    written _before_ the work runs, so a concurrent duplicate loses on the
+    unique index rather than executing a second refund in parallel.
 
 ---
 
