@@ -195,9 +195,21 @@ jobs:
           --health-timeout 5s --health-retries 20
 
     env:
-      DATABASE_URL: postgresql://axon:axon@localhost:5432/axon_test?schema=public
+      # Two roles, mirroring production (docs/architecture.md § Isolation).
+      #
+      # DATABASE_URL is the APPLICATION role, subject to row-level security.
+      # It is created by the migrations, which run first through the owner.
+      # Pointing this at the owner would bypass RLS entirely — and the Phase 2
+      # isolation tests assert that the application role sees nothing, so they
+      # fail loudly under the owner rather than passing for the wrong reason.
+      DATABASE_URL: postgresql://axon_app:axon_app@localhost:5432/axon_test?schema=public
+      DIRECT_DATABASE_URL: postgresql://axon:axon@localhost:5432/axon_test?schema=public
       REDIS_URL: redis://localhost:6379
       NODE_ENV: test
+      # Test-only values. Not secrets: they exist so the API's boot-time config
+      # validation passes; nothing encrypted with them leaves the job.
+      MASTER_ENCRYPTION_KEY: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
+      SESSION_SECRET: ci-only-session-secret-not-used-anywhere-else
 
     steps:
       - uses: actions/checkout@v4
