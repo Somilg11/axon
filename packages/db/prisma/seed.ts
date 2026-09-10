@@ -12,9 +12,14 @@
  * so `pnpm db:seed` can be run repeatedly against a live database.
  */
 import { PrismaClient } from '@prisma/client'
+import { hashPassword, MasterKey } from '@axon/crypto'
 import { SEED_NOW, daysAgo, fixtureId, minutesAgo, pick, seededRandom } from './fixtures.js'
 
-const prisma = new PrismaClient()
+// Fixtures are written across many tenants and must bypass row-level security,
+// so the seed connects as the owner rather than as the application role.
+const prisma = new PrismaClient({
+  datasources: { db: { url: process.env.DIRECT_DATABASE_URL ?? process.env.DATABASE_URL } },
+})
 
 const ORG_ID = fixtureId('org', 'acme')
 const WORKSPACE_ID = fixtureId('ws', 'acme-production')
@@ -61,6 +66,190 @@ async function seedTenant() {
       update: { name },
     })
   }
+}
+
+/**
+ * People, their memberships, and the queues those memberships scope to.
+ *
+ * The password is the same for every fixture user and is printed at the end.
+ * This is a development seed against a container reachable only from localhost;
+ * treating it as a secret would mean nobody could use it.
+ *
+ * The roster is chosen to make the authorization model testable by hand:
+ * an owner, a lead with a large approval cap, a lead with a small one, an agent
+ * scoped to a single queue, an analyst with no write access, and a billing
+ * manager who cannot read ticket content at all.
+ */
+const SEED_PASSWORD = 'axon-dev-password'
+
+async function seedPeople() {
+  const passwordHash = await hashPassword(SEED_PASSWORD)
+
+  const teamId = fixtureId('ws', 'team-support')
+  await prisma.team.upsert({
+    where: { id: teamId },
+    create: { id: teamId, organizationId: ORG_ID, workspaceId: WORKSPACE_ID, name: 'Support' },
+    update: {},
+  })
+
+  const queues = [
+    { key: 'payments', name: 'Payments' },
+    { key: 'logistics', name: 'Logistics' },
+    { key: 'security', name: 'Security' },
+  ]
+  const queueIds: Record<string, string> = {}
+  for (const queue of queues) {
+    const id = fixtureId('ws', `queue-${queue.key}`)
+    queueIds[queue.key] = id
+    await prisma.queue.upsert({
+      where: { id },
+      create: {
+        id,
+        organizationId: ORG_ID,
+        workspaceId: WORKSPACE_ID,
+        teamId,
+        name: queue.name,
+      },
+      update: {},
+    })
+  }
+
+  const people = [
+    {
+      key: 'owner',
+      email: 'owner@acme.test',
+      name: 'Priya Owner',
+      role: 'ORG_OWNER' as const,
+      workspaceId: null,
+      queueId: null,
+      approvalCapMinor: 100_000_00,
+      piiAccess: true,
+    },
+    {
+      key: 'lead',
+      email: 'lead@acme.test',
+      name: 'Rahul Lead',
+      role: 'SUPPORT_LEAD' as const,
+      workspaceId: WORKSPACE_ID,
+      queueId: null,
+      // ₹100,000 — enough to approve the §23.2 goodwill refund.
+      approvalCapMinor: 10_000_000,
+      piiAccess: true,
+    },
+    {
+      key: 'junior-lead',
+      email: 'junior.lead@acme.test',
+      name: 'Sana Junior-Lead',
+      role: 'SUPPORT_LEAD' as const,
+      workspaceId: WORKSPACE_ID,
+      queueId: null,
+      // ₹10,000 — the same role, less authority. RBAC answers who, the number
+      // answers how much.
+      approvalCapMinor: 1_000_000,
+      piiAccess: false,
+    },
+    {
+      key: 'agent',
+      email: 'agent@acme.test',
+      name: 'Vikram Agent',
+      role: 'SUPPORT_AGENT' as const,
+      workspaceId: WORKSPACE_ID,
+      queueId: queueIds.payments!,
+      approvalCapMinor: null,
+      piiAccess: false,
+    },
+    {
+      key: 'logistics-agent',
+      email: 'logistics@acme.test',
+      name: 'Nisha Logistics',
+      role: 'SUPPORT_AGENT' as const,
+      workspaceId: WORKSPACE_ID,
+      queueId: queueIds.logistics!,
+      approvalCapMinor: null,
+      piiAccess: false,
+    },
+    {
+      key: 'analyst',
+      email: 'analyst@acme.test',
+      name: 'Dev Analyst',
+      role: 'ANALYST' as const,
+      workspaceId: WORKSPACE_ID,
+      queueId: null,
+      approvalCapMinor: null,
+      piiAccess: false,
+    },
+    {
+      key: 'finance',
+      email: 'finance@acme.test',
+      name: 'Meera Finance',
+      role: 'BILLING_MANAGER' as const,
+      workspaceId: null,
+      queueId: null,
+      approvalCapMinor: null,
+      piiAccess: false,
+    },
+  ]
+
+  for (const person of people) {
+    const userId = fixtureId('usr', person.key)
+    await prisma.user.upsert({
+      where: { id: userId },
+      create: {
+        id: userId,
+        email: person.email,
+        name: person.name,
+        passwordHash,
+        status: 'ACTIVE',
+      },
+      update: { passwordHash, status: 'ACTIVE' },
+    })
+
+    const membershipId = fixtureId('usr', `membership-${person.key}`)
+    await prisma.membership.upsert({
+      where: { id: membershipId },
+      create: {
+        id: membershipId,
+        userId,
+        organizationId: ORG_ID,
+        workspaceId: person.workspaceId,
+        queueId: person.queueId,
+        role: person.role,
+        approvalCapMinor: person.approvalCapMinor,
+        piiAccess: person.piiAccess,
+        acceptedAt: daysAgo(60),
+      },
+      update: {
+        role: person.role,
+        approvalCapMinor: person.approvalCapMinor,
+        piiAccess: person.piiAccess,
+      },
+    })
+  }
+
+  return { people: people.length, queues: queues.length, queueIds }
+}
+
+/**
+ * The tenant's wrapped data key.
+ *
+ * Provisioned with the fixtures so there is never a seeded tenant whose rows
+ * exist but whose crypto-shredding path does not (§8.5 layer 3).
+ */
+async function seedEncryptionKey() {
+  const masterKey = MasterKey.fromBase64(
+    process.env.MASTER_ENCRYPTION_KEY ?? Buffer.alloc(32, 7).toString('base64'),
+  )
+  const dataKey = masterKey.generateDataKey()
+
+  await prisma.tenantEncryptionKey.upsert({
+    where: { organizationId: ORG_ID },
+    create: {
+      organizationId: ORG_ID,
+      wrappedKey: dataKey.wrapped.ciphertext,
+      masterKeyId: dataKey.wrapped.masterKeyId,
+    },
+    update: {},
+  })
 }
 
 async function seedCustomers() {
@@ -599,6 +788,8 @@ async function main() {
   console.log('Seeding AXON fixtures…')
 
   await seedTenant()
+  await seedEncryptionKey()
+  const roster = await seedPeople()
   const customers = await seedCustomers()
   const customerIds = customers.map((customer) => customer.id)
 
@@ -614,6 +805,8 @@ async function main() {
   console.log(`
   ✓ organizations       1  (${ORG_ID})
   ✓ workspaces          2  (production, sandbox)
+  ✓ users               ${String(roster.people).padStart(1)}  (owner, 2 leads with different caps, 2 agents, analyst, finance)
+  ✓ queues              ${String(roster.queues).padStart(1)}  (payments, logistics, security)
   ✓ customers          ${String(customers.length).padStart(2)}  (2 VIP → hard-stop fixtures)
   ✓ orders             ${String(orderCount).padStart(2)}
   ✓ payments           ${String(paymentCount).padStart(2)}
@@ -624,6 +817,11 @@ async function main() {
   ✓ subscriptions      ${String(subscriptionCount).padStart(2)}
   ✓ knowledge docs     ${String(knowledgeCount).padStart(2)}  (effective-dated from day one — §6)
   ✓ conversations      ${String(conversationCount).padStart(2)}  (incl. 1 injection attempt, 1 human request — §23.3/§23.4)
+
+  Sign in with any of: owner@acme.test · lead@acme.test · junior.lead@acme.test
+                      agent@acme.test · logistics@acme.test · analyst@acme.test
+                      finance@acme.test
+  Password: ${SEED_PASSWORD}
 `)
 }
 

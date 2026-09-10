@@ -25,8 +25,8 @@
 import { createHash } from 'node:crypto'
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import fp from 'fastify-plugin'
-import { AppError, ConflictError, ErrorCode, ValidationError, newId } from '@axon/core'
-import { DAY } from '@axon/core'
+import { AppError, ConflictError, DAY, ErrorCode, ValidationError, newId } from '@axon/core'
+import { withTenant } from '@axon/db'
 
 const HEADER = 'idempotency-key'
 const REPLAY_HEADER = 'idempotency-replayed'
@@ -86,21 +86,26 @@ const idempotencyPlugin: FastifyPluginAsync = async (app) => {
 
     const endpoint = `${request.method} ${request.routeOptions.url}`
     const requestHash = hashRequest(request)
-    const { organizationId, workspaceId } = request.tenant
+    const { organizationId } = request.tenant
+    const scope = { organizationId }
 
     try {
-      const record = await prisma.idempotencyKey.create({
-        data: {
-          id: newId('idm'),
-          organizationId,
-          workspaceId: workspaceId!,
-          key,
-          endpoint,
-          requestHash,
-          status: 'IN_FLIGHT',
-          expiresAt: new Date(Date.now() + RETENTION_MS),
-        },
-      })
+      // Wrapped in its own tenant scope: this hook runs BEFORE the handler's
+      // transaction exists, and under row-level security an insert with no
+      // `app.organization_id` is rejected outright.
+      const record = await withTenant(prisma, scope, (db) =>
+        db.idempotencyKey.create({
+          data: {
+            id: newId('idm'),
+            organizationId,
+            key,
+            endpoint,
+            requestHash,
+            status: 'IN_FLIGHT',
+            expiresAt: new Date(Date.now() + RETENTION_MS),
+          },
+        }),
+      )
       request.idempotencyRecordId = record.id
       return
     } catch (error) {
@@ -109,9 +114,11 @@ const idempotencyPlugin: FastifyPluginAsync = async (app) => {
       if (!isUniqueViolation(error)) throw error
     }
 
-    const existing = await prisma.idempotencyKey.findUnique({
-      where: { workspaceId_endpoint_key: { workspaceId: workspaceId!, endpoint, key } },
-    })
+    const existing = await withTenant(prisma, scope, (db) =>
+      db.idempotencyKey.findUnique({
+        where: { organizationId_endpoint_key: { organizationId, endpoint, key } },
+      }),
+    )
 
     if (!existing) {
       // The row vanished between the failed insert and this read — a sweeper
@@ -154,20 +161,26 @@ const idempotencyPlugin: FastifyPluginAsync = async (app) => {
     const recordId = request.idempotencyRecordId
     if (!recordId) return payload
 
+    const scope = { organizationId: request.tenant.organizationId }
+
     if (reply.statusCode >= 200 && reply.statusCode < 300) {
-      await prisma.idempotencyKey.update({
-        where: { id: recordId },
-        data: {
-          status: 'COMPLETED',
-          responseStatus: reply.statusCode,
-          responseBody: typeof payload === 'string' ? JSON.parse(payload) : undefined,
-          completedAt: new Date(),
-        },
-      })
+      await withTenant(prisma, scope, (db) =>
+        db.idempotencyKey.update({
+          where: { id: recordId },
+          data: {
+            status: 'COMPLETED',
+            responseStatus: reply.statusCode,
+            responseBody: typeof payload === 'string' ? JSON.parse(payload) : undefined,
+            completedAt: new Date(),
+          },
+        }),
+      )
     } else {
       // Release the key so a genuine retry is possible. A 500 that permanently
       // burns the caller's key converts a transient failure into a dead end.
-      await prisma.idempotencyKey.delete({ where: { id: recordId } }).catch(() => undefined)
+      await withTenant(prisma, scope, (db) =>
+        db.idempotencyKey.delete({ where: { id: recordId } }),
+      ).catch(() => undefined)
     }
 
     return payload
@@ -178,4 +191,4 @@ function isUniqueViolation(error: unknown): boolean {
   return (error as { code?: string })?.code === 'P2002'
 }
 
-export default fp(idempotencyPlugin, { name: 'idempotency', dependencies: ['tenant-context'] })
+export default fp(idempotencyPlugin, { name: 'idempotency', dependencies: ['authentication'] })

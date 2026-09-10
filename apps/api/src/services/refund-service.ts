@@ -11,14 +11,14 @@
  *     `PaymentGateway` interface (docs/phases.md) is implemented in Phase 14.
  */
 import { ConflictError, InvariantViolationError, NotFoundError, newId } from '@axon/core'
-import { tenantWhere, type Prisma, type TenantScope } from '@axon/db'
+import { appendAudit, tenantWhere, type Prisma, type TenantScope } from '@axon/db'
 import {
   DEFAULT_REFUND_POLICY,
   derivePaymentStatus,
   evaluateRefundEligibility,
   type RefundPolicy,
 } from '@axon/domain'
-import type { ServiceContext } from './context.js'
+import type { ActorRef, ServiceContext } from './context.js'
 import { toRefund } from './serializers.js'
 import { mapPage, toPage, toPrismaArgs, type PaginationParams } from '../lib/pagination.js'
 
@@ -30,6 +30,8 @@ export interface CreateRefundInput {
   runId?: string
   /** Derived from (run_id, payment_id) upstream; a retry cannot double-refund. */
   idempotencyKey?: string
+  actor?: ActorRef
+  requestId?: string
 }
 
 export class RefundService {
@@ -130,19 +132,22 @@ export class RefundService {
     // The refund row, the ledger entry, and the two status projections move
     // together. Anything less and a crash mid-write leaves money unaccounted
     // for in a way no read can reconstruct.
-    return this.prisma.$transaction(async (tx) => {
+    return this.context.atomic(async (db) => {
       if (input.idempotencyKey) {
-        const existing = await tx.refund.findFirst({
+        const existing = await db.refund.findFirst({
           where: { workspaceId: scope.workspaceId!, idempotencyKey: input.idempotencyKey },
         })
         if (existing) return { refund: toRefund(existing), replayed: true }
       }
 
-      const refund = await tx.refund.create({
+      const refund = await db.refund.create({
         data: {
           id: newId('ref'),
           organizationId: scope.organizationId,
-          workspaceId: scope.workspaceId!,
+          // Derived from the payment, not from the request. A refund belongs to
+          // the same workspace as the money it returns; asking the caller would
+          // let them place it somewhere else.
+          workspaceId: payment.workspaceId,
           orderId: order.id,
           paymentId: payment.id,
           status: 'PROCESSED',
@@ -155,11 +160,11 @@ export class RefundService {
         },
       })
 
-      await tx.transaction.create({
+      await db.transaction.create({
         data: {
           id: newId('tc'),
           organizationId: scope.organizationId,
-          workspaceId: scope.workspaceId!,
+          workspaceId: payment.workspaceId,
           paymentId: payment.id,
           type: 'REFUND',
           // Negative so the ledger sums to a net position.
@@ -179,15 +184,34 @@ export class RefundService {
       })
 
       if (nextPaymentStatus !== payment.status) {
-        await tx.payment.update({ where: { id: payment.id }, data: { status: nextPaymentStatus } })
+        await db.payment.update({ where: { id: payment.id }, data: { status: nextPaymentStatus } })
       }
 
       // The order only becomes REFUNDED once everything is back. A partial
       // refund leaves the order where it was, which is what a support agent
       // reading the list expects to see.
       if (refundedMinor >= totals.capturedMinor && order.status !== 'REFUNDED') {
-        await tx.order.update({ where: { id: order.id }, data: { status: 'REFUNDED' } })
+        await db.order.update({ where: { id: order.id }, data: { status: 'REFUNDED' } })
       }
+
+      // Money moving is the single most important thing this system audits.
+      await appendAudit(db, {
+        organizationId: scope.organizationId,
+        workspaceId: payment.workspaceId,
+        actorType: input.actor?.type ?? 'SYSTEM',
+        actorId: input.actor?.id ?? null,
+        action: 'refund.created',
+        targetType: 'refund',
+        targetId: refund.id,
+        after: {
+          paymentId: payment.id,
+          orderId: order.id,
+          amountMinor: input.amountMinor,
+          reason: input.reason ?? null,
+          requiresApproval: eligibility.requiresApproval,
+        },
+        requestId: input.requestId ?? null,
+      })
 
       return { refund: toRefund(refund), replayed: false }
     })

@@ -124,19 +124,36 @@ describe.skipIf(!hasDatabase)('tenant isolation', () => {
     expect(crossTenant.statusCode).toBe(404)
   })
 
-  it('rejects an unknown workspace as forbidden, not as missing', async () => {
-    // 404 here would let a caller enumerate which workspace ids exist.
+  it('rejects an unauthenticated caller before anything else', async () => {
+    // Phase 1 treated a header as the tenant. Phase 2 requires a credential, so
+    // a bad token is a 401 and never reaches authorization or the database.
     const response = await alpha.app.inject({
       method: 'GET',
       url: '/v1/orders',
-      headers: { 'x-axon-workspace-id': 'ws_01JQZZZZZZZZZZZZZZZZZZZZZZ' },
+      headers: { authorization: 'Bearer not-a-real-session-token' },
+    })
+    expect(response.statusCode).toBe(401)
+    expect(response.json().code).toBe('unauthenticated')
+  })
+
+  it('refuses a workspace the caller does not belong to', async () => {
+    // The header names a workspace that exists — in someone else's
+    // organization. It is a request, not an assertion, and it is checked.
+    const response = await alpha.app.inject({
+      method: 'GET',
+      url: '/v1/orders',
+      headers: { ...alpha.headers, 'x-axon-workspace': beta.workspaceId },
     })
     expect(response.statusCode).toBe(403)
   })
 
-  it('requires the workspace header on scoped routes', async () => {
-    const response = await alpha.app.inject({ method: 'GET', url: '/v1/orders' })
-    expect(response.statusCode).toBe(400)
+  it('serves organization-wide reads with no workspace header at all', async () => {
+    const response = await alpha.app.inject({
+      method: 'GET',
+      url: '/v1/orders',
+      headers: { authorization: alpha.headers.authorization! },
+    })
+    expect(response.statusCode).toBe(200)
   })
 })
 

@@ -191,32 +191,60 @@ service layer (§5.1, and the "third-party surface is deliberately thin" decisio
 HTTP hop would be a fake boundary defended against a fake threat. A real external adapter arrives
 with the first real integration in P10, and gets hardened then.
 
-## Phase 2 — Tenancy, RBAC, audit
+## Phase 2 — Tenancy, RBAC, audit ✅
 
 **Goal:** multi-tenancy that cannot be retrofitted later. §22: "the single most expensive mistake in this category of product."
-**Estimate:** 1 week.
+**Status:** complete.
 
-### Build
+### Built
 
-- Hierarchy: `organizations → workspaces → teams → queues` (§8.1). Every tenant row carries `organization_id` **and** `workspace_id`.
-- **Isolation, all layers (§8.5):**
-  1. tenant-scoped repository — a raw query missing `organization_id` fails a CI lint rule
-  2. Postgres RLS on every tenant table, keyed on a per-request session variable
-  3. per-tenant KMS envelope keys (crypto-shredding path proven now, not later)
-  4. knowledge index namespaces per workspace (schema-level, even before P7 uses them)
-- Roles per §8.2 plus the cross-cutting attributes `pii_access`, `approval_cap_inr`, `queue_membership`.
-- OpenFGA model per §8.4 (`organization`, `workspace`, `queue`, `ticket`, `run`). Two checks per request: tenant scope from session, then relation check on the object. **Deny by default; every denial logged.**
-- Auth: email+password + TOTP for privileged roles, sessions with idle+absolute timeouts, device list with revoke, re-auth before privileged actions (§8.6).
-- **Audit log**: append-only, hash-chained (`prev_hash`, `hash`), tenant-visible, SIEM-exportable (§13.6).
+- **Hierarchy**: `organizations → workspaces → teams → queues`, plus `users`,
+  `memberships`, `sessions`, `api_keys`, and `tenant_encryption_keys`.
+- **Isolation, all four layers (§8.5):**
+  1. Tenant-scoped repository — `tenantWhere()` on every query.
+  2. **Postgres RLS with `FORCE ROW LEVEL SECURITY`** and a separate,
+     non-owning application role. A plain `ENABLE` does not apply to the table
+     owner, and the app connects as the owner in most setups — so `ENABLE`
+     alone produces policies that are never evaluated and a suite that passes
+     for the wrong reason.
+  3. Per-tenant envelope keys (`@axon/crypto`), provisioned at organization
+     creation so the crypto-shredding path exists before any row does.
+  4. Workspace-scoped knowledge namespaces (schema-level, ready for P7).
+- **Roles** per §8.2 with the cross-cutting attributes `piiAccess` and
+  `approvalCapMinor`. Roles answer *who*, attributes answer *how much*.
+- **Authorization in two stages**: a coarse capability check in a hook, then a
+  relation check in the handler once the object is loaded and its workspace and
+  queue are known. Deny by default; every denial is logged and counted.
+- **Auth**: Argon2id passwords, TOTP with replay protection, sessions with
+  separate idle and absolute expiries, device list with revoke, API keys that
+  can never exceed their creator's grants.
+- **Audit log**: append-only, hash-chained per organization, with `UPDATE` and
+  `DELETE` revoked from the application role at the database. Written in the
+  same transaction as the change it records.
 
-### Exit criteria
+### Exit criteria — all met
 
-- [ ] Authz matrix test: every role × every resource × allowed/denied, asserted
-- [ ] Cross-tenant read attempt fails at the RLS layer even with the application filter deliberately removed
-- [ ] Hash chain verification script detects a tampered audit row
-- [ ] Data residency field set at org creation and immutable thereafter
+- [x] Authorization matrix asserted across every role × resource × action (864 cells), generated from the permission table so it cannot drift.
+- [x] Cross-tenant read fails at the RLS layer with the application filter deliberately removed — raw SQL, `findUnique` by primary key, and unfiltered `findMany` all return nothing.
+- [x] A tampered audit row is detected (`hash_mismatch`), and a deleted one is detected as a `broken_link`.
+- [x] Data residency is set at creation and rejected on update, rather than silently ignored.
 
----
+### Deviation from the original plan
+
+The plan specified **OpenFGA** for relationship authorization. The relation
+model of §8.4 is implemented, with that exact vocabulary — but **evaluated
+in-process** rather than in OpenFGA.
+
+The reasoning: every relation AXON needs today is derivable from rows we already
+own. A membership names a user, a scope, and a role; an object names its
+workspace and queue. Putting that in an external service means dual writes on
+every membership change, and a failed second write leaves permissions
+disagreeing with the database — a worse failure than the one being solved.
+
+OpenFGA earns its place when relations stop being derivable: temporary grants,
+cross-workspace delegation, per-object sharing. `checkRelation` is shaped so
+that day is a strategy swap, not a rewrite. The container stays in the compose
+file, unused, so the migration path is one command rather than an afternoon.
 
 ## Phase 3 — MCP gateway
 

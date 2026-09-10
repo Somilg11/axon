@@ -1,7 +1,7 @@
 import { ConflictError, NotFoundError, newId } from '@axon/core'
-import { tenantWhere, type Prisma, type TenantScope } from '@axon/db'
+import { appendAudit, tenantWhere, type Prisma, type TenantScope } from '@axon/db'
 import { createHash } from 'node:crypto'
-import type { ServiceContext } from './context.js'
+import { requireWorkspace, type ActorRef, type ServiceContext } from './context.js'
 import { toCustomer } from './serializers.js'
 import { mapPage, toPage, toPrismaArgs, type PaginationParams } from '../lib/pagination.js'
 
@@ -37,8 +37,36 @@ export class CustomerService {
     return customer
   }
 
-  async detail(scope: TenantScope, customerId: string, options: { unmaskPii?: boolean } = {}) {
-    return toCustomer(await this.getOrThrow(scope, customerId), options)
+  /**
+   * Unmasking is audited, always.
+   *
+   * §9.3 requires that revealing unredacted customer data writes a record
+   * naming the field and the actor. The audit is written BEFORE the value is
+   * returned, so a crash between the two cannot produce a disclosure with no
+   * record of it — the safe direction to fail in.
+   */
+  async detail(
+    scope: TenantScope,
+    customerId: string,
+    options: { unmaskPii?: boolean; actor?: ActorRef; requestId?: string } = {},
+  ) {
+    const customer = await this.getOrThrow(scope, customerId)
+
+    if (options.unmaskPii) {
+      await appendAudit(this.prisma, {
+        organizationId: scope.organizationId,
+        workspaceId: customer.workspaceId,
+        actorType: options.actor?.type ?? 'SYSTEM',
+        actorId: options.actor?.id ?? null,
+        action: 'pii.unmasked',
+        targetType: 'customer',
+        targetId: customer.id,
+        after: { fields: ['email'], reason: 'explicit unmask request' },
+        requestId: options.requestId ?? null,
+      })
+    }
+
+    return toCustomer(customer, options)
   }
 
   async create(
@@ -56,7 +84,7 @@ export class CustomerService {
         data: {
           id: newId('cus'),
           organizationId: scope.organizationId,
-          workspaceId: scope.workspaceId!,
+          workspaceId: requireWorkspace(scope),
           externalRef: input.externalRef ?? null,
           name: input.name ?? null,
           email: input.email ?? null,

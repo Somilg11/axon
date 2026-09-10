@@ -194,12 +194,83 @@ and the second reason surfaces only on the next attempt. The approval card
 (§9.4) and the escalation packaging (§4.2) both need the whole picture in one
 pass.
 
-### 2.6 `@axon/db` — tenant scoping as a type, then as a policy
+### 2.6 `@axon/crypto` and `@axon/auth` — identity and its boundaries
 
-Phase 0 provides `tenantWhere()` and `assertTenantOwnership()`. Phase 2 adds
-Postgres RLS and the CI lint rule that fails a raw query missing
-`organizationId`. Neither layer is load-bearing alone — that is the point of
-defence in depth (§8.5).
+`@axon/crypto` holds envelope encryption, Argon2id, TOTP, and opaque tokens.
+`@axon/auth` holds the permission table, the relation model, the authorization
+decision, and session lifecycle.
+
+Three decisions worth stating:
+
+**Envelope encryption exists for deletion, not for secrecy.** The database
+already encrypts at rest. What per-tenant data keys buy is **crypto-shredding**:
+destroying one wrapped key makes every ciphertext belonging to that tenant
+unrecoverable everywhere at once, including in backups where physical deletion
+is impractical (§13.2). Row-by-row deletion cannot make that promise, and a
+deletion certificate that quietly excludes backups is not a certificate. It is
+provisioned at organization creation so there is never a window where rows exist
+that the shredding path cannot reach.
+
+**Roles, relations, and attributes are three separate questions.** The role says
+what kind of action is possible; the relation says which objects it reaches; the
+attribute says how much. A `SUPPORT_LEAD` with a ₹100,000 cap and one with
+₹10,000 hold the same role and different authority. Collapse them and the role
+list becomes `SUPPORT_LEAD_TIER_3`.
+
+**Relation checks run in process, not in OpenFGA.** Every relation AXON needs
+today is derivable from rows we already own, and an external authorization
+service would mean dual writes on every membership change — with a failed second
+write leaving permissions disagreeing with the database. See
+`docs/phases.md` § Phase 2 for the full reasoning and the swap point.
+
+### 2.7 `@axon/db` — tenant scoping as a type, then as a policy
+
+`tenantWhere()` and `assertTenantOwnership()` are the application layer.
+Postgres row-level security is the backstop, and it is only real because of two
+details that are easy to get wrong:
+
+**`FORCE ROW LEVEL SECURITY`, not just `ENABLE`.** A plain `ENABLE` does not
+apply to the table *owner*, and most applications connect as the owner — so
+`ENABLE` alone produces policies that are never evaluated, and an isolation test
+that passes for entirely the wrong reason.
+
+**Two database roles.** `axon_app` serves requests and is subject to RLS;
+`axon` owns the schema, bypasses RLS as a superuser, and runs migrations and
+seeds. One role cannot be both, and pointing the API at the owner silently
+disables the whole layer.
+
+The tenant is carried in `app.organization_id`, set with `SET LOCAL` inside a
+transaction — `LOCAL` is reverted at COMMIT, so a pooled connection cannot carry
+one request's tenant into the next. `current_setting(..., true)` returns NULL
+when unset, and `column = NULL` is never true, so a connection that forgets the
+tenant sees nothing rather than everything.
+
+Two tables are deliberately outside this. `users` is not tenant-scoped, because
+one human may belong to several organizations and duplicating them per tenant
+means a password reset in one leaves the other reachable. `sessions` is not
+scoped because a session is what *establishes* the tenant — scoping it by tenant
+is circular. Both have a narrow `withUserScope()` escape that widens visibility
+to rows naming that user and nothing else, which is what makes login possible
+without handing the login path the owner connection.
+
+### 2.8 The audit log
+
+Append-only and hash-chained per organization: each row's hash covers its own
+content and its predecessor's hash, so altering row N invalidates every hash
+after it.
+
+Chains are **per-organization** rather than global. A single chain would be
+stronger cryptographically, but a tenant cannot read other tenants' rows under
+RLS, so they could never verify it — and an audit log the subject cannot verify
+is a claim, not evidence.
+
+The chain **detects**; the database **prevents**. `UPDATE` and `DELETE` are
+revoked from the application role entirely. Detection without prevention is a
+smoke alarm with no fire door.
+
+Appends serialise on a per-chain advisory lock, because two concurrent writers
+reading the same `prevHash` would fork the chain into two branches and
+verification would fail forever afterwards on rows nobody touched.
 
 ### 2.7 The API's Phase 1 conventions
 

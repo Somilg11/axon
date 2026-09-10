@@ -21,19 +21,24 @@ import type { PrismaClient } from '@axon/db'
 import { buildOpenApiDocument } from '@axon/contracts'
 import type { Logger } from '@axon/telemetry'
 import { systemClock, type Clock } from '@axon/core'
+import { MasterKey } from '@axon/crypto'
+import { SessionService } from '@axon/auth'
 import { type ApiEnv, corsOrigins } from './env.js'
+import authentication from './plugins/authentication.js'
+import authorization from './plugins/authorization.js'
 import errorHandler from './plugins/error-handler.js'
 import idempotency from './plugins/idempotency.js'
 import observability from './plugins/observability.js'
 import requestContext from './plugins/request-context.js'
-import tenantContext from './plugins/tenant-context.js'
 import { healthRoutes } from './routes/health.js'
 import { metricsRoutes } from './routes/metrics.js'
 import { v1Routes } from './routes/v1/index.js'
 import {
+  AuthService,
   ConversationService,
   CustomerService,
   OrderService,
+  OrganizationService,
   PaymentService,
   RefundService,
   createServiceContext,
@@ -65,6 +70,10 @@ export interface AxonServiceRegistry {
   payments: PaymentService
   refunds: RefundService
   conversations: ConversationService
+  /** Identity services use the UNSCOPED client — see their docblocks. */
+  sessions: SessionService
+  auth: AuthService
+  organizations: OrganizationService
 }
 
 declare module 'fastify' {
@@ -94,7 +103,11 @@ export async function buildServer(services: AxonServices, logger: Logger) {
     ajv: { customOptions: { removeAdditional: false, allErrors: true } },
   })
 
-  const serviceContext = createServiceContext(services.prisma, services.clock ?? systemClock)
+  const clock = services.clock ?? systemClock
+  const serviceContext = createServiceContext(services.prisma, clock)
+  const masterKey = MasterKey.fromBase64(services.env.MASTER_ENCRYPTION_KEY)
+  const sessions = new SessionService(services.prisma, clock)
+
   app.decorate('axon', {
     ...services,
     services: {
@@ -103,6 +116,9 @@ export async function buildServer(services: AxonServices, logger: Logger) {
       payments: new PaymentService(serviceContext),
       refunds: new RefundService(serviceContext),
       conversations: new ConversationService(serviceContext),
+      sessions,
+      auth: new AuthService(services.prisma, sessions, clock),
+      organizations: new OrganizationService(services.prisma, masterKey, clock),
     },
   })
 
@@ -141,18 +157,20 @@ export async function buildServer(services: AxonServices, logger: Logger) {
   // Everything tenant-facing lives under /v1 (§21).
   await app.register(
     async (instance) => {
-      // Order matters: tenant scope must be resolved before idempotency, which
-      // keys its records by workspace.
-      await instance.register(tenantContext)
+      // Order is load-bearing: authentication establishes the principal and the
+      // tenant, authorization reads the principal, and idempotency keys its
+      // records by organization — so each depends on the one before it.
+      await instance.register(authentication)
+      await instance.register(authorization)
       await instance.register(idempotency)
 
-      instance.get('/', { config: { tenantOptional: true } }, async () => ({
+      instance.get('/', { config: { public: true } }, async () => ({
         service: 'axon-api',
         version: services.env.SERVICE_VERSION,
         openapi: '/v1/openapi.json',
       }))
 
-      instance.get('/openapi.json', { config: { tenantOptional: true } }, async () =>
+      instance.get('/openapi.json', { config: { public: true } }, async () =>
         buildOpenApiDocument(),
       )
 

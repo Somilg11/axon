@@ -146,6 +146,10 @@ export function toConversation(row: Conversation) {
     subject: row.subject,
     status: row.status,
     priority: row.priority,
+    // Exposed because authority over a ticket flows through its queue and its
+    // assignee (§8.4); a caller cannot evaluate that without seeing them.
+    queueId: row.queueId,
+    assigneeId: row.assigneeId,
     slaDueAt: iso(row.slaDueAt),
     openedAt: isoRequired(row.openedAt),
     closedAt: iso(row.closedAt),

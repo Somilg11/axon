@@ -36,6 +36,23 @@ pnpm db:seed
 pnpm dev
 ```
 
+Sign in with any seeded account — password `axon-dev-password`:
+
+| Account                 | Role            | Notable                                   |
+| ----------------------- | --------------- | ----------------------------------------- |
+| `owner@acme.test`       | ORG_OWNER       | Everything                                |
+| `lead@acme.test`        | SUPPORT_LEAD    | ₹100,000 approval cap, PII access         |
+| `junior.lead@acme.test` | SUPPORT_LEAD    | ₹10,000 cap — same role, less authority   |
+| `agent@acme.test`       | SUPPORT_AGENT   | Scoped to the Payments queue only         |
+| `analyst@acme.test`     | ANALYST         | Read-only                                 |
+| `finance@acme.test`     | BILLING_MANAGER | Billing, and **no ticket content at all** |
+
+```bash
+TOKEN=$(curl -s -X POST localhost:4000/v1/auth/login -H 'content-type: application/json' \
+  -d '{"email":"owner@acme.test","password":"axon-dev-password"}' | jq -r .token)
+curl -s localhost:4000/v1/orders -H "authorization: Bearer $TOKEN"
+```
+
 | Surface              | URL                                |
 | -------------------- | ---------------------------------- |
 | Web portal           | http://localhost:3000              |
@@ -273,6 +290,14 @@ Phased plan in [`docs/phases.md`](./docs/phases.md). Specification in
 | 12    | Super-admin portal                 |             |
 | 13    | Commercial + compliance            |             |
 | 14    | Scale                              |             |
+
+**Shipped in Phase 2:** four layers of tenant isolation, including Postgres
+row-level security with a separate application role · roles plus the attributes
+that bound them (`piiAccess`, `approvalCapMinor`) · two-stage authorization,
+deny by default · Argon2id passwords, TOTP with replay protection, sessions with
+idle and absolute expiries · per-tenant envelope keys for crypto-shredding ·
+append-only hash-chained audit log the database itself refuses to mutate ·
+175 tests.
 
 **Shipped in Phase 1:** guarded state machines for every entity (`@axon/domain`) ·
 append-only transaction ledger with money aggregates derived from it, never stored ·
