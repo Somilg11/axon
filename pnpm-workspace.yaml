@@ -3,20 +3,19 @@ packages:
   - 'packages/*'
   - 'evals'
 
+# Packages permitted to run install-time build scripts. Everything else is
+# blocked, because a postinstall script is arbitrary code execution from a
+# transitive dependency and the default should be "no".
+#
+# The key is `allowBuilds` with BOOLEAN values. pnpm 10 called this setting
+# `onlyBuiltDependencies` and took a list; pnpm 11 renamed it and takes a map.
+# The old key is silently ignored rather than rejected — so the config looked
+# correct, every install printed ERR_PNPM_IGNORED_BUILDS, and `pnpm install`
+# exited 1 on every CI run while working locally, where the approval had been
+# recorded interactively in an untracked state file.
 allowBuilds:
-  '@prisma/client': set this to true or false
-  '@prisma/engines': set this to true or false
-  esbuild: set this to true or false
-  prisma: set this to true or false
-  protobufjs: set this to true or false
-
-# Only these packages may run install-time build scripts. Everything else is
-# blocked by default — a postinstall script is arbitrary code execution from a
-# transitive dependency, and the default should be "no".
-onlyBuiltDependencies:
-  - '@prisma/client'
-  - '@prisma/engines'
-  - prisma
-  - esbuild
-  - protobufjs
-  - sharp
+  '@prisma/client': true
+  '@prisma/engines': true
+  prisma: true
+  esbuild: true
+  protobufjs: true

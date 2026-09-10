@@ -6,7 +6,11 @@
     "NODE_ENV",
     "LOG_LEVEL",
     "DATABASE_URL",
+    "DIRECT_DATABASE_URL",
     "REDIS_URL",
+    "MASTER_ENCRYPTION_KEY",
+    "SESSION_SECRET",
+    "OTEL_ENABLED",
     "OTEL_EXPORTER_OTLP_ENDPOINT"
   ],
   "tasks": {
@@ -14,10 +18,24 @@
       "dependsOn": ["^build", "generate"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
-    "generate": { "cache": false },
-    "dev": { "cache": false, "persistent": true, "dependsOn": ["^generate"] },
-    "typecheck": { "dependsOn": ["^build", "^generate"], "outputs": [] },
-    "lint": { "outputs": [] },
-    "test": { "dependsOn": ["^build", "^generate"], "outputs": ["coverage/**"] }
+    "generate": {
+      "cache": false
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "dependsOn": ["^generate"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build", "^generate"],
+      "outputs": []
+    },
+    "lint": {
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["^build", "^generate"],
+      "outputs": ["coverage/**"]
+    }
   }
 }
