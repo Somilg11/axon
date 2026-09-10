@@ -12,6 +12,7 @@
  */
 import { ConflictError, InvariantViolationError, NotFoundError, newId } from '@axon/core'
 import { appendAudit, tenantWhere, type Prisma, type TenantScope } from '@axon/db'
+import { ledgerTotals } from './ledger.js'
 import {
   DEFAULT_REFUND_POLICY,
   derivePaymentStatus,
@@ -20,7 +21,7 @@ import {
 } from '@axon/domain'
 import type { ActorRef, ServiceContext } from './context.js'
 import { toRefund } from './serializers.js'
-import { mapPage, toPage, toPrismaArgs, type PaginationParams } from '../lib/pagination.js'
+import { mapPage, toPage, toPrismaArgs, type PaginationParams } from './pagination.js'
 
 export interface CreateRefundInput {
   paymentId: string
@@ -217,6 +218,96 @@ export class RefundService {
     })
   }
 
+  async getOrThrow(scope: TenantScope, refundId: string) {
+    const refund = await this.prisma.refund.findFirst({
+      where: { id: refundId, ...tenantWhere(scope) },
+    })
+    if (!refund) throw new NotFoundError('Refund', refundId)
+    return refund
+  }
+
+  /**
+   * Voids a refund — the compensating action for `create_refund`.
+   *
+   * Compensation reverses the LEDGER rather than deleting the row. The refund
+   * stays, marked VOIDED, and a positive reversing transaction restores the
+   * balance. Deleting it would leave a customer statement that once showed a
+   * refund and no longer explains where it went, which is worse than the
+   * original mistake.
+   *
+   * Idempotent: voiding an already-voided refund reports what it found. A
+   * compensation that fails when run twice is a compensation that cannot be
+   * safely retried, and retrying is exactly what a failed run does (§3.3).
+   */
+  async void(
+    scope: TenantScope,
+    refundId: string,
+    options: { reason?: string; actor?: ActorRef; requestId?: string; runId?: string } = {},
+  ) {
+    const refund = await this.getOrThrow(scope, refundId)
+
+    if (refund.status === 'VOIDED') {
+      return { refund: toRefund(refund), alreadyVoided: true }
+    }
+
+    const payment = await this.prisma.payment.findFirst({
+      where: { id: refund.paymentId, ...tenantWhere(scope) },
+    })
+    if (!payment) throw new NotFoundError('Payment', refund.paymentId)
+
+    const now = this.context.clock.now()
+
+    return this.context.atomic(async (db) => {
+      const voided = await db.refund.update({
+        where: { id: refund.id },
+        data: { status: 'VOIDED', reason: options.reason ?? refund.reason },
+      })
+
+      // Positive, to cancel out the negative REFUND entry.
+      await db.transaction.create({
+        data: {
+          id: newId('tc'),
+          organizationId: scope.organizationId,
+          workspaceId: payment.workspaceId,
+          paymentId: payment.id,
+          type: 'ADJUSTMENT',
+          amountMinor: refund.amountMinor,
+          currency: refund.currency,
+          externalRef: refund.id,
+          runId: options.runId ?? null,
+          metadata: { action: 'refund_voided', refundId: refund.id },
+          occurredAt: now,
+        },
+      })
+
+      const { capturedMinor, refundedMinor } = await ledgerTotals(db, scope, payment.id)
+
+      const nextPaymentStatus = derivePaymentStatus({
+        current: payment.status,
+        capturedMinor,
+        refundedMinor,
+      })
+      if (nextPaymentStatus !== payment.status) {
+        await db.payment.update({ where: { id: payment.id }, data: { status: nextPaymentStatus } })
+      }
+
+      await appendAudit(db, {
+        organizationId: scope.organizationId,
+        workspaceId: payment.workspaceId,
+        actorType: options.actor?.type ?? 'SYSTEM',
+        actorId: options.actor?.id ?? null,
+        action: 'refund.voided',
+        targetType: 'refund',
+        targetId: refund.id,
+        before: { status: refund.status, amountMinor: refund.amountMinor },
+        after: { status: 'VOIDED', reason: options.reason ?? null },
+        requestId: options.requestId ?? null,
+      })
+
+      return { refund: toRefund(voided), alreadyVoided: false }
+    })
+  }
+
   private async load(scope: TenantScope, paymentId: string) {
     const payment = await this.prisma.payment.findFirst({
       where: { id: paymentId, ...tenantWhere(scope) },
@@ -228,20 +319,6 @@ export class RefundService {
     })
     if (!order) throw new ConflictError('Payment is not attached to a readable order.')
 
-    const rows = await this.prisma.transaction.groupBy({
-      by: ['type'],
-      where: { paymentId, ...tenantWhere(scope) },
-      _sum: { amountMinor: true },
-    })
-    const sumOf = (type: string) => rows.find((row) => row.type === type)?._sum.amountMinor ?? 0
-
-    return {
-      order,
-      payment,
-      totals: {
-        capturedMinor: sumOf('CAPTURE'),
-        refundedMinor: Math.abs(sumOf('REFUND') + sumOf('CHARGEBACK')),
-      },
-    }
+    return { order, payment, totals: await ledgerTotals(this.prisma, scope, paymentId) }
   }
 }

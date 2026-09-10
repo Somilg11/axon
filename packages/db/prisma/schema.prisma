@@ -94,6 +94,7 @@ model Workspace {
   transactions       Transaction[]
   knowledgeDocuments KnowledgeDocument[]
   idempotencyKeys    IdempotencyKey[]
+  toolCalls          ToolCall[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -154,7 +155,7 @@ enum UserStatus {
 /// place silently leaves the other accessible. Tenancy lives on `Membership`.
 /// This is also why `users` carries no `organizationId` and is exempt from RLS.
 model User {
-  id String @id
+  id           String     @id
   /// citext: email is case-insensitive in practice, and a lookup that lowercases
   /// its input against a case-sensitive column silently locks out anyone whose
   /// address was stored with a capital letter.
@@ -803,6 +804,79 @@ model IdempotencyKey {
   @@index([expiresAt])
   @@index([organizationId])
   @@map("idempotency_keys")
+}
+
+// ─── MCP tool calls (§5, §18) ───────────────────────────────────────────────
+
+enum ToolCallStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  DENIED
+  COMPENSATED
+}
+
+enum PolicyDecision {
+  ALLOW
+  DENY
+  REQUIRE_APPROVAL
+}
+
+/// Every call through the MCP gateway, permitted or refused.
+///
+/// This table does four jobs at once, which is why it is worth its width:
+///
+///   * **Idempotency.** A replayed key returns the stored result rather than
+///     executing again. Durable rather than in Redis, because "did this refund
+///     already happen" must survive a cache eviction.
+///   * **Rate limiting.** Per-run, per-customer-day, and per-tenant-hour counts
+///     come from here. Slower than Redis and correct across restarts — the
+///     limits that matter are the ones bounding money movement, and those must
+///     not reset because a process died.
+///   * **Forensics.** The Run Explorer replays from these rows (§10.2).
+///   * **Compensation.** A failed run walks its own calls backwards, which
+///     needs a durable, ordered record of what it did.
+///
+/// Arguments and results are stored REDACTED. An audit trail holding a
+/// customer's card number is a liability, not evidence (§13.2).
+model ToolCall {
+  id             String         @id
+  organizationId String
+  workspaceId    String
+  runId          String?
+  stepId         String?
+  tool           String
+  toolVersion    Int
+  argsRedacted   Json           @default("{}")
+  resultRedacted Json?
+  /// Derived from (run, step, tool, canonical args). Unique per workspace.
+  idempotencyKey String?
+  policyDecision PolicyDecision @default(ALLOW)
+  /// The constraint or policy rule that decided, when one did.
+  ruleId         String?
+  status         ToolCallStatus @default(PENDING)
+  errorCode      String?
+  errorMessage   String?
+  latencyMs      Int?
+  /// The tool call that undid this one.
+  compensatedBy  String?
+  /// Which customer this touched, for per-customer rate limits.
+  customerId     String?
+  actorType      String
+  actorId        String?
+  agentRole      String
+  requestId      String?
+  createdAt      DateTime       @default(now())
+  completedAt    DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, idempotencyKey])
+  @@index([runId, createdAt])
+  @@index([workspaceId, tool, createdAt])
+  @@index([workspaceId, customerId, createdAt])
+  @@index([organizationId])
+  @@map("tool_calls")
 }
 
 // ─── Audit (§13.6) ──────────────────────────────────────────────────────────

@@ -98,6 +98,25 @@ export async function withUserScope<T>(
   })
 }
 
+/**
+ * Runs `fn` able to see one API key: the one whose hash is presented.
+ *
+ * The credential-lookup counterpart of `withUserScope`. An API key is consulted
+ * to establish the tenant, so it cannot require the tenant to be established
+ * already — and the alternative, giving the gateway the owner connection, would
+ * put the authentication path outside row-level security entirely.
+ */
+export async function withApiKeyScope<T>(
+  prisma: PrismaClient,
+  tokenHash: string,
+  fn: (db: TransactionClient) => Promise<T>,
+): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.api_key_hash', ${tokenHash}, true)`
+    return storage.run(tx, () => fn(tx))
+  })
+}
+
 export function hasTenantContext(): boolean {
   return storage.getStore() !== undefined
 }

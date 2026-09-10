@@ -157,6 +157,13 @@ jobs:
         if: steps.level.outputs.lint == 'true'
         run: pnpm format:check
 
+      # A write tool missing its compensation or verification is the most
+      # dangerous thing that can reach the registry, and the check costs
+      # milliseconds — so it runs on every tier, not just before production.
+      - name: Tool registry gate
+        if: steps.level.outputs.lint == 'true'
+        run: pnpm --filter @axon/tools check:registry
+
       # ── staging and above ────────────────────────────────────────────────
       - name: Build
         if: steps.level.outputs.build == 'true'

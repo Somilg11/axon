@@ -291,6 +291,14 @@ Phased plan in [`docs/phases.md`](./docs/phases.md). Specification in
 | 13    | Commercial + compliance            |             |
 | 14    | Scale                              |             |
 
+**Shipped in Phase 3:** the MCP gateway — the only path from an agent to the
+world · 14 declarative tools, each with strict schemas, live-state constraints,
+rate limits, idempotency, compensation and verification · agent identities as
+first-class principals with static grants and no runtime discovery · autonomy
+levels gating what may execute without a human · every call and every refusal
+recorded · a CI gate that fails the build on an incomplete tool · 223 tests, none
+of which involve an LLM.
+
 **Shipped in Phase 2:** four layers of tenant isolation, including Postgres
 row-level security with a separate application role · roles plus the attributes
 that bound them (`piiAccess`, `approvalCapMinor`) · two-stage authorization,

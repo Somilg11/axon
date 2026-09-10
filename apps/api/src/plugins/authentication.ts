@@ -22,7 +22,7 @@ import { hashToken, parseApiKeyEnvironment } from '@axon/crypto'
 import type { AuthenticatedSession } from '@axon/auth'
 import type { Principal } from '@axon/auth'
 import { setContext } from '@axon/telemetry'
-import { withTenant, type TenantScope } from '@axon/db'
+import { withApiKeyScope, withTenant, type TenantScope } from '@axon/db'
 
 const AUTH_SESSION = Symbol('axon.auth')
 const AUTH_TENANT = Symbol('axon.tenant')
@@ -193,18 +193,21 @@ const authenticationPlugin: FastifyPluginAsync = async (app) => {
    * created them — a key can never do more than its creator could.
    */
   async function authenticateApiKey(token: string): Promise<RequestAuth> {
-    const key = await prisma.apiKey.findUnique({
-      where: { tokenHash: hashToken(token) },
-      select: {
-        id: true,
-        organizationId: true,
-        workspaceId: true,
-        scopes: true,
-        revokedAt: true,
-        expiresAt: true,
-        createdById: true,
-      },
-    })
+    const tokenHash = hashToken(token)
+    const key = await withApiKeyScope(prisma, tokenHash, (db) =>
+      db.apiKey.findUnique({
+        where: { tokenHash },
+        select: {
+          id: true,
+          organizationId: true,
+          workspaceId: true,
+          scopes: true,
+          revokedAt: true,
+          expiresAt: true,
+          createdById: true,
+        },
+      }),
+    )
 
     const now = new Date()
     if (!key || key.revokedAt || (key.expiresAt && key.expiresAt <= now)) {

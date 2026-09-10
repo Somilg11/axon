@@ -12,7 +12,7 @@ import { appendAudit, tenantWhere, type Prisma, type TenantScope } from '@axon/d
 import { conversationStateMachine, type ConversationStatus } from '@axon/domain'
 import { requireWorkspace, type ServiceContext, type WriteOptions } from './context.js'
 import { toConversation, toMessage } from './serializers.js'
-import { mapPage, toPage, toPrismaArgs, type PaginationParams } from '../lib/pagination.js'
+import { mapPage, toPage, toPrismaArgs, type PaginationParams } from './pagination.js'
 
 export interface CreateConversationInput {
   customerId?: string
