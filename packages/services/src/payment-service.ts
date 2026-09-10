@@ -9,9 +9,10 @@
 import { InvariantViolationError, NotFoundError, newId } from '@axon/core'
 import { appendAudit, tenantWhere, type Prisma, type TenantScope } from '@axon/db'
 import { derivePaymentStatus, orderStateMachine, type PaymentStatus } from '@axon/domain'
+import { ledgerTotals } from './ledger.js'
 import type { ServiceContext, WriteOptions } from './context.js'
 import { toPayment, toTransaction, toWebhookDelivery } from './serializers.js'
-import { mapPage, toPage, toPrismaArgs, type PaginationParams } from '../lib/pagination.js'
+import { mapPage, toPage, toPrismaArgs, type PaginationParams } from './pagination.js'
 
 export interface ListPaymentsFilters {
   status?: PaymentStatus
@@ -47,16 +48,7 @@ export class PaymentService {
 
   /** Captured and refunded totals for one payment, from the ledger. */
   async totals(scope: TenantScope, paymentId: string) {
-    const rows = await this.prisma.transaction.groupBy({
-      by: ['type'],
-      where: { paymentId, ...tenantWhere(scope) },
-      _sum: { amountMinor: true },
-    })
-    const sumOf = (type: string) => rows.find((row) => row.type === type)?._sum.amountMinor ?? 0
-    return {
-      capturedMinor: sumOf('CAPTURE'),
-      refundedMinor: Math.abs(sumOf('REFUND') + sumOf('CHARGEBACK')),
-    }
+    return ledgerTotals(this.prisma, scope, paymentId)
   }
 
   async detail(scope: TenantScope, paymentId: string) {

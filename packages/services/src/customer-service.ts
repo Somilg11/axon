@@ -3,7 +3,7 @@ import { appendAudit, tenantWhere, type Prisma, type TenantScope } from '@axon/d
 import { createHash } from 'node:crypto'
 import { requireWorkspace, type ActorRef, type ServiceContext } from './context.js'
 import { toCustomer } from './serializers.js'
-import { mapPage, toPage, toPrismaArgs, type PaginationParams } from '../lib/pagination.js'
+import { mapPage, toPage, toPrismaArgs, type PaginationParams } from './pagination.js'
 
 export class CustomerService {
   constructor(private readonly context: ServiceContext) {}

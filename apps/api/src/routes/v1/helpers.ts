@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest, RouteHandlerMethod 
 import { withTenant } from '@axon/db'
 import type { z } from 'zod'
 import { cursorPaginationQuery } from '@axon/contracts'
-import type { PaginationParams } from '../../lib/pagination.js'
+import type { PaginationParams } from '@axon/services'
 
 /**
  * Zod parses at the boundary; Fastify's AJV does not see these schemas.

@@ -246,30 +246,57 @@ cross-workspace delegation, per-object sharing. `checkRelation` is shaped so
 that day is a strategy swap, not a rewrite. The container stays in the compose
 file, unused, so the migration path is one command rather than an afternoon.
 
-## Phase 3 — MCP gateway
+## Phase 3 — MCP gateway ✅
 
 **Goal:** the only path to the world, hardened, **tested with no LLM in the loop at all**.
-**Estimate:** 1 week.
+**Status:** complete.
 
-### Build
+### Built
 
-- Tool registry with the full declarative shape from §5.2: `kind`, `risk_class`, strict input/output JSON Schema (`additionalProperties: false`), `constraints`, `authorization`, `rate_limit`, `idempotency.key_from`, `compensation`, `verification`, `timeout_ms`, `redaction`, `audit`, `approval`.
-- Execution pipeline in exactly the §5.3 order: authenticate → authorize → validate → evaluate constraints **against live state** → policy check → rate limit → dedupe → execute → redact → audit → emit telemetry.
-- Agent identities as first-class principals with static scope sets (§8.3). No runtime tool discovery.
-- Catalogue (§5.4): all READ tools, then LOW/REVERSIBLE writes. MEDIUM/HIGH declared but gated closed until P8.
-- Idempotency keys derived from `(run_id, step_id, tool, canonical_args)`; replay returns the stored result.
-- Compensation registry: every write tool names its inverse.
-- Egress allowlist for any outbound HTTP tool.
+- **`@axon/services`** — the service layer, extracted from `apps/api`. The
+  gateway must reach the same business logic, and the layering rule forbids one
+  app importing another. Both callers now get the same invariants, audit writes,
+  and tenant scoping; a rule enforced in a route handler would be a rule the
+  gateway does not have.
+- **`@axon/tools`** — tool definitions in the declarative shape of §5.2, the
+  registry, the execution pipeline, and the CI validator.
+- **`apps/mcp-gateway`** — the HTTP surface. The orchestrator (P9) will call the
+  pipeline **in process**; this exists for MCP clients and the Developer Hub.
+  The transport does authentication and nothing else, so the two callers cannot
+  diverge.
+- **14 tools**: every READ, the LOW_REVERSIBLE writes, and the MEDIUM writes
+  that make compensation real. HIGH_IRREVERSIBLE tools are deliberately absent
+  until the approval inbox exists in Phase 8 — a tool whose only safeguard is
+  that nobody has called it yet is not safeguarded.
 
-### Exit criteria
+### The pipeline, and one deliberate reordering
 
-- [ ] CI check: **every** write tool has both a `compensation` and a `verification` declared, or the build fails
-- [ ] Authz matrix test: every agent role × every tool, allowed/denied asserted (§17.3)
-- [ ] Constraint evaluation reads live state — a test where the caller lies about `payment.status` is rejected
-- [ ] Replaying a completed tool call produces no second side effect
-- [ ] Redaction scan: no PII field appears in the gateway's logs or audit args on a synthetic corpus
+Steps run in the §5.3 order with a single exception: **deduplication moved ahead
+of rate limiting**. A replay performs no work, so charging it against the run's
+quota means a retried step — a worker restart, a network timeout — burns its
+budget and is then refused. That converts exactly the transient failure
+idempotency exists to absorb into a permanent one. The tests caught it.
 
----
+### Exit criteria — all met
+
+- [x] CI fails the build if any write tool lacks a compensation or a verification. `pnpm --filter @axon/tools check:registry` runs on every PR tier, and the gateway also refuses to boot on an invalid registry.
+- [x] Agent role × tool authorization asserted for all seven roles, including that the verification agent holds no write tool and triage is never shown one that moves money.
+- [x] Constraints evaluated against live state: a caller asserting a payment is captured when it is not is refused — twice over, since the strict schema rejects the smuggled field before the constraint even reads the ledger.
+- [x] Replaying a completed tool call returns the stored result and performs no second side effect, proven by row counts rather than by the response.
+- [x] No PII in stored tool-call arguments, results, or audit rows, scanned against a synthetic corpus.
+
+### Bugs the tests surfaced
+
+- The autonomy lookup used the unscoped client, so RLS hid the organization and
+  every tenant silently pinned to L0. Failing closed, but for the wrong reason
+  and in a way that looked like a policy decision rather than a bug.
+- Rate limiting ran before deduplication (above).
+- Three services computed ledger totals separately and disagreed once a refund
+  was voided — one read it as still refunded, the other as restored. Now one
+  pure function, pinned by tests.
+- API key lookup was invisible under RLS. The third instance of the same shape
+  after memberships and organizations: **anything consulted to establish the
+  tenant cannot require the tenant to already be established.**
 
 ## Phase 4 — Dashboard + Resolution Trace UI (fed by mock runs)
 

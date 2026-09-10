@@ -10,9 +10,10 @@
 import { NotFoundError, type Clock } from '@axon/core'
 import { appendAudit, tenantWhere, type Prisma, type TenantScope } from '@axon/db'
 import { orderStateMachine, type OrderStatus, isShipmentInFlight } from '@axon/domain'
+import { ledgerTotals } from './ledger.js'
 import type { ServiceContext, WriteOptions } from './context.js'
 import { toOrder } from './serializers.js'
-import { mapPage, toPage, toPrismaArgs, type PaginationParams } from '../lib/pagination.js'
+import { mapPage, toPage, toPrismaArgs, type PaginationParams } from './pagination.js'
 
 export interface OrderAggregates {
   capturedMinor: number
@@ -76,22 +77,15 @@ export class OrderService {
       }),
     ])
 
-    const paymentIds = payments.map((payment) => payment.id)
-    const totals = paymentIds.length
-      ? await this.prisma.transaction.groupBy({
-          by: ['type'],
-          where: { paymentId: { in: paymentIds }, ...tenantWhere(scope) },
-          _sum: { amountMinor: true },
-        })
-      : []
-
-    const sumOf = (type: string) => totals.find((row) => row.type === type)?._sum.amountMinor ?? 0
+    // Summed per payment through the shared helper, so an order's totals can
+    // never disagree with the payment's own — they are the same arithmetic.
+    const totals = await Promise.all(
+      payments.map((payment) => ledgerTotals(this.prisma, scope, payment.id)),
+    )
 
     return {
-      capturedMinor: sumOf('CAPTURE'),
-      // Refunds and chargebacks are stored negative so the ledger sums to a net
-      // position; callers want a positive magnitude.
-      refundedMinor: Math.abs(sumOf('REFUND') + sumOf('CHARGEBACK')),
+      capturedMinor: totals.reduce((sum, row) => sum + row.capturedMinor, 0),
+      refundedMinor: totals.reduce((sum, row) => sum + row.refundedMinor, 0),
       paymentCount: payments.length,
       hasInFlightShipment: shipments.some((shipment) => isShipmentInFlight(shipment.status)),
     }

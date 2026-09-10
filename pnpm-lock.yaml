@@ -59,6 +59,9 @@ importers:
       '@axon/llm':
         specifier: workspace:*
         version: link:../../packages/llm
+      '@axon/services':
+        specifier: workspace:*
+        version: link:../../packages/services
       '@axon/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
@@ -136,18 +139,42 @@ importers:
 
   apps/mcp-gateway:
     dependencies:
+      '@axon/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@axon/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       '@axon/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@axon/crypto':
+        specifier: workspace:*
+        version: link:../../packages/crypto
       '@axon/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@axon/services':
+        specifier: workspace:*
+        version: link:../../packages/services
       '@axon/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
+      '@axon/tools':
+        specifier: workspace:*
+        version: link:../../packages/tools
+      '@fastify/helmet':
+        specifier: ^13.0.1
+        version: 13.1.1
+      '@fastify/under-pressure':
+        specifier: ^9.0.3
+        version: 9.1.0
+      fastify:
+        specifier: ^5.2.1
+        version: 5.12.1
+      fastify-plugin:
+        specifier: ^5.0.1
+        version: 5.1.0
       ioredis:
         specifier: ^5.4.2
         version: 5.11.1
@@ -405,6 +432,28 @@ importers:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)
 
+  packages/services:
+    dependencies:
+      '@axon/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@axon/core':
+        specifier: workspace:*
+        version: link:../core
+      '@axon/db':
+        specifier: workspace:*
+        version: link:../db
+      '@axon/domain':
+        specifier: workspace:*
+        version: link:../domain
+    devDependencies:
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)
+
   packages/telemetry:
     dependencies:
       '@axon/core':
@@ -441,6 +490,37 @@ importers:
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
+
+  packages/tools:
+    dependencies:
+      '@axon/core':
+        specifier: workspace:*
+        version: link:../core
+      '@axon/db':
+        specifier: workspace:*
+        version: link:../db
+      '@axon/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@axon/services':
+        specifier: workspace:*
+        version: link:../services
+      '@axon/telemetry':
+        specifier: workspace:*
+        version: link:../telemetry
+      zod:
+        specifier: ^3.24.1
+        version: 3.25.76
+    devDependencies:
+      tsx:
+        specifier: ^4.19.2
+        version: 4.23.13
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)
 
 packages:
 
