@@ -8,9 +8,9 @@
  * customer and a double refund.
  */
 import { NotFoundError, type Clock } from '@axon/core'
-import { tenantWhere, type Prisma, type TenantScope } from '@axon/db'
+import { appendAudit, tenantWhere, type Prisma, type TenantScope } from '@axon/db'
 import { orderStateMachine, type OrderStatus, isShipmentInFlight } from '@axon/domain'
-import type { ServiceContext } from './context.js'
+import type { ServiceContext, WriteOptions } from './context.js'
 import { toOrder } from './serializers.js'
 import { mapPage, toPage, toPrismaArgs, type PaginationParams } from '../lib/pagination.js'
 
@@ -137,7 +137,7 @@ export class OrderService {
     scope: TenantScope,
     orderId: string,
     nextStatus: OrderStatus,
-    options: { reason?: string; clock?: Clock } = {},
+    options: WriteOptions & { reason?: string; clock?: Clock } = {},
   ) {
     const clock = options.clock ?? this.context.clock
     const order = await this.getOrThrow(scope, orderId)
@@ -149,15 +149,32 @@ export class OrderService {
       hasPendingShipment: aggregates.hasInFlightShipment,
     })
 
-    const updated = await this.prisma.order.update({
-      where: { id: order.id },
-      data: {
-        status: nextStatus,
-        // Recorded on the transition that establishes it, not by a nightly job.
-        ...(nextStatus === 'DELIVERED' ? { deliveredAt: clock.now() } : {}),
-      },
-    })
+    return this.context.atomic(async (db) => {
+      const updated = await db.order.update({
+        where: { id: order.id },
+        data: {
+          status: nextStatus,
+          // Recorded on the transition that establishes it, not by a nightly job.
+          ...(nextStatus === 'DELIVERED' ? { deliveredAt: clock.now() } : {}),
+        },
+      })
 
-    return toOrder(updated)
+      // Written in the same transaction as the change. An audit row that
+      // commits when the change rolls back is a lie in the ledger.
+      await appendAudit(db, {
+        organizationId: scope.organizationId,
+        workspaceId: order.workspaceId,
+        actorType: options.actor?.type ?? 'SYSTEM',
+        actorId: options.actor?.id ?? null,
+        action: 'order.status_changed',
+        targetType: 'order',
+        targetId: order.id,
+        before: { status: order.status },
+        after: { status: nextStatus, reason: options.reason ?? null },
+        requestId: options.requestId ?? null,
+      })
+
+      return toOrder(updated)
+    })
   }
 }

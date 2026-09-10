@@ -15,6 +15,8 @@ const env = loadApiEnv({
   DATABASE_URL: 'postgresql://localhost:5432/test',
   REDIS_URL: 'redis://localhost:6379',
   LOG_LEVEL: 'error',
+  MASTER_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+  SESSION_SECRET: 'unit-test-session-secret-at-least-32ch',
 })
 
 describe('api server', () => {
@@ -54,6 +56,14 @@ describe('api server', () => {
   it('mints a request id when the caller sends none', async () => {
     const response = await app.inject({ method: 'GET', url: '/health/live' })
     expect(String(response.headers['x-request-id'])).toMatch(/^req_/)
+  })
+
+  it('requires authentication on the tenant surface', async () => {
+    // Phase 2 replaced the header stand-in with real sessions, so an
+    // unauthenticated call is a 401 before routing even matters.
+    const response = await app.inject({ method: 'GET', url: '/v1/orders' })
+    expect(response.statusCode).toBe(401)
+    expect(response.json().code).toBe('unauthenticated')
   })
 
   it('returns RFC 9457 problem+json on an unknown route', async () => {

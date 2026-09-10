@@ -23,10 +23,11 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@axon/contracts": "workspace:*",
     "@axon/core": "workspace:*",
+    "@axon/crypto": "workspace:*",
     "@axon/telemetry": "workspace:*",
-    "@prisma/client": "^6.2.1",
-    "@axon/contracts": "workspace:*"
+    "@prisma/client": "^6.2.1"
   },
   "devDependencies": {
     "dotenv-cli": "^8.0.0",

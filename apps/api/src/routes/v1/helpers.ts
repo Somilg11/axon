@@ -1,4 +1,5 @@
-import type { FastifyRequest } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest, RouteHandlerMethod } from 'fastify'
+import { withTenant } from '@axon/db'
 import type { z } from 'zod'
 import { cursorPaginationQuery } from '@axon/contracts'
 import type { PaginationParams } from '../../lib/pagination.js'
@@ -29,4 +30,29 @@ export function parseParams<S extends z.ZodTypeAny>(
 export function pagination(request: FastifyRequest): PaginationParams {
   const parsed = cursorPaginationQuery.parse(request.query)
   return { limit: parsed.limit, ...(parsed.cursor ? { cursor: parsed.cursor } : {}) }
+}
+
+/**
+ * Runs a handler inside a transaction pinned to the caller's organization.
+ *
+ * Row-level security is keyed on a session variable, and a session variable
+ * only means anything on one connection — so the unit of work has to be a
+ * transaction. Wrapping at the handler is explicit and visible in every route
+ * file; a Fastify hook cannot do it, because hooks run before and after a
+ * handler rather than around it.
+ *
+ * Inside, services read the tenant-bound client automatically through the
+ * service context, so no service has to know this happened.
+ */
+export function scoped(handler: RouteHandlerMethod): RouteHandlerMethod {
+  const scopedHandler: RouteHandlerMethod = function (
+    this: FastifyInstance,
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ) {
+    return withTenant(request.server.axon.prisma, request.tenant, () =>
+      Promise.resolve(handler.call(this, request, reply)),
+    )
+  }
+  return scopedHandler
 }

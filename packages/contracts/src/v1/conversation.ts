@@ -41,6 +41,8 @@ export const conversation = z
     subject: z.string().nullable(),
     status: conversationStatus,
     priority,
+    queueId: z.string().nullable(),
+    assigneeId: z.string().nullable(),
     slaDueAt: isoDateTime.nullable(),
     openedAt: isoDateTime,
     closedAt: isoDateTime.nullable(),

@@ -13,8 +13,10 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@axon/auth": "workspace:*",
     "@axon/contracts": "workspace:*",
     "@axon/core": "workspace:*",
+    "@axon/crypto": "workspace:*",
     "@axon/db": "workspace:*",
     "@axon/domain": "workspace:*",
     "@axon/llm": "workspace:*",

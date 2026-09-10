@@ -7,9 +7,9 @@
  * delivery and lets the order catch up — deterministically, with no AI involved.
  */
 import { InvariantViolationError, NotFoundError, newId } from '@axon/core'
-import { tenantWhere, type Prisma, type TenantScope } from '@axon/db'
+import { appendAudit, tenantWhere, type Prisma, type TenantScope } from '@axon/db'
 import { derivePaymentStatus, orderStateMachine, type PaymentStatus } from '@axon/domain'
-import type { ServiceContext } from './context.js'
+import type { ServiceContext, WriteOptions } from './context.js'
 import { toPayment, toTransaction, toWebhookDelivery } from './serializers.js'
 import { mapPage, toPage, toPrismaArgs, type PaginationParams } from '../lib/pagination.js'
 
@@ -97,7 +97,11 @@ export class PaymentService {
    * Idempotent by construction: a webhook already DELIVERED is a no-op that
    * reports what it found, so a retry storm cannot confirm an order twice.
    */
-  async retryWebhook(scope: TenantScope, paymentId: string, options: { runId?: string } = {}) {
+  async retryWebhook(
+    scope: TenantScope,
+    paymentId: string,
+    options: WriteOptions & { runId?: string } = {},
+  ) {
     const payment = await this.getOrThrow(scope, paymentId)
     const order = await this.prisma.order.findFirst({
       where: { id: payment.orderId, ...tenantWhere(scope) },
@@ -143,7 +147,7 @@ export class PaymentService {
     // One transaction: the delivery record and the order status move together
     // or not at all. A partial application here is the "webhook says delivered
     // but the order never moved" bug, which is the bug we are fixing.
-    const result = await this.prisma.$transaction(async (tx) => {
+    const result = await this.context.atomic(async (tx) => {
       const deliveredWebhook = await tx.webhookDelivery.update({
         where: { id: webhook.id },
         data: {
@@ -155,7 +159,7 @@ export class PaymentService {
         },
       })
 
-      let orderStatusAfter = orderStatusBefore
+      let orderStatus = orderStatusBefore
       if (orderStateMachine.canTransition(order.status, 'CONFIRMED')) {
         orderStateMachine.assert(order.status, 'CONFIRMED', {
           capturedMinor: totals.capturedMinor,
@@ -167,7 +171,7 @@ export class PaymentService {
           where: { id: order.id },
           data: { status: 'CONFIRMED' },
         })
-        orderStatusAfter = updated.status
+        orderStatus = updated.status
       }
 
       if (options.runId) {
@@ -175,7 +179,7 @@ export class PaymentService {
           data: {
             id: newId('tc'),
             organizationId: scope.organizationId,
-            workspaceId: scope.workspaceId!,
+            workspaceId: payment.workspaceId,
             paymentId,
             type: 'ADJUSTMENT',
             amountMinor: 0,
@@ -187,7 +191,20 @@ export class PaymentService {
         })
       }
 
-      return { deliveredWebhook, orderStatusAfter }
+      await appendAudit(tx, {
+        organizationId: scope.organizationId,
+        workspaceId: payment.workspaceId,
+        actorType: options.actor?.type ?? 'SYSTEM',
+        actorId: options.actor?.id ?? null,
+        action: 'payment.webhook_replayed',
+        targetType: 'payment',
+        targetId: paymentId,
+        before: { orderStatus: orderStatusBefore, webhookStatus: webhook.status },
+        after: { orderStatus, webhookStatus: 'DELIVERED' },
+        requestId: options.requestId ?? null,
+      })
+
+      return { deliveredWebhook, orderStatusAfter: orderStatus }
     })
 
     return {

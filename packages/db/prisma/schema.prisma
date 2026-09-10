@@ -17,7 +17,13 @@ generator client {
 
 datasource db {
   provider   = "postgresql"
+  /// The APPLICATION role. Subject to row-level security: it sees nothing
+  /// unless the transaction has set `app.organization_id`.
   url        = env("DATABASE_URL")
+  /// The OWNER role, used for migrations and seeds. Superuser, so it bypasses
+  /// RLS — which is what lets DDL and fixtures work at all. Never used to serve
+  /// a request.
+  directUrl  = env("DIRECT_DATABASE_URL")
   extensions = [vector, pg_trgm, citext, pgcrypto]
 }
 
@@ -51,7 +57,9 @@ model Organization {
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
-  workspaces Workspace[]
+  workspaces    Workspace[]
+  memberships   Membership[]
+  encryptionKey TenantEncryptionKey?
 
   @@map("organizations")
 }
@@ -72,6 +80,10 @@ model Workspace {
   updatedAt      DateTime             @updatedAt
 
   organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  teams              Team[]
+  queues             Queue[]
+  memberships        Membership[]
+  apiKeys            ApiKey[]
   customers          Customer[]
   conversations      Conversation[]
   orders             Order[]
@@ -86,6 +98,228 @@ model Workspace {
   @@unique([organizationId, name])
   @@index([organizationId])
   @@map("workspaces")
+}
+
+// ─── Identity, membership, and access (§8) ──────────────────────────────────
+
+/// Sub-group inside a workspace. Owns queues.
+model Team {
+  id             String   @id
+  organizationId String
+  workspaceId    String
+  name           String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  queues    Queue[]
+
+  @@unique([workspaceId, name])
+  @@index([organizationId])
+  @@map("teams")
+}
+
+/// A work queue. Visibility and approval authority are scoped through these.
+model Queue {
+  id             String   @id
+  organizationId String
+  workspaceId    String
+  teamId         String?
+  name           String
+  routing        Json     @default("{}")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  team          Team?          @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  memberships   Membership[]
+  conversations Conversation[]
+
+  @@unique([workspaceId, name])
+  @@index([organizationId])
+  @@map("queues")
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+/// A person.
+///
+/// Deliberately NOT tenant-scoped: one human may belong to several
+/// organizations, and duplicating them per tenant means a password reset in one
+/// place silently leaves the other accessible. Tenancy lives on `Membership`.
+/// This is also why `users` carries no `organizationId` and is exempt from RLS.
+model User {
+  id String @id
+  /// citext: email is case-insensitive in practice, and a lookup that lowercases
+  /// its input against a case-sensitive column silently locks out anyone whose
+  /// address was stored with a capital letter.
+  email        String     @unique @db.Citext
+  name         String?
+  passwordHash String?
+  status       UserStatus @default(INVITED)
+
+  /// TOTP secret, encrypted under the tenant data key — never stored in clear.
+  totpSecretEncrypted String?
+  totpEnrolledAt      DateTime?
+  /// Last accepted time step. A code may not be presented twice (§crypto/totp).
+  totpLastCounter     Int?
+
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  memberships   Membership[]
+  sessions      Session[]
+  createdKeys   ApiKey[]
+  conversations Conversation[]
+
+  @@index([status])
+  @@map("users")
+}
+
+enum Role {
+  ORG_OWNER
+  ORG_ADMIN
+  BILLING_MANAGER
+  WORKSPACE_ADMIN
+  AUTOMATION_ENGINEER
+  SUPPORT_LEAD
+  SUPPORT_AGENT
+  KNOWLEDGE_MANAGER
+  QA_REVIEWER
+  ANALYST
+  DEVELOPER
+  VIEWER
+}
+
+/// Binds a user to a scope with a role.
+///
+/// `workspaceId` and `queueId` are nullable so one row can express
+/// "admin of the whole organization", "lead of one workspace", or "agent on one
+/// queue" without three tables.
+///
+/// The two attributes at the bottom are cross-cutting, NOT roles (§8.2). A
+/// support lead with a ₹100,000 cap and one with ₹10,000 hold the same role and
+/// different authority — RBAC answers *who*, the numeric attribute answers
+/// *how much*, and collapsing them into role names produces `SUPPORT_LEAD_TIER_3`.
+model Membership {
+  id             String  @id
+  userId         String
+  organizationId String
+  workspaceId    String?
+  queueId        String?
+  role           Role
+
+  /// Largest refund this person may approve, in minor units. Null = no authority.
+  approvalCapMinor Int?
+  /// May view unredacted customer data. Every unmask is audited (§9.3).
+  piiAccess        Boolean @default(false)
+
+  invitedById String?
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workspace    Workspace?   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  queue        Queue?       @relation(fields: [queueId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId, workspaceId, queueId, role])
+  @@index([organizationId, userId])
+  @@index([workspaceId])
+  @@map("memberships")
+}
+
+/// A logged-in device.
+///
+/// Two expiries, not one (§8.6): `idleExpiresAt` slides forward on activity so
+/// an active user is not logged out mid-task, while `absoluteExpiresAt` never
+/// moves — a stolen session token cannot be kept alive indefinitely by using it.
+model Session {
+  id        String @id
+  userId    String
+  tokenHash String @unique
+
+  /// The tenant this session is acting within. Switching organizations mints a
+  /// new session rather than mutating this one, so an audit trail cannot show a
+  /// single session acting across two tenants.
+  organizationId String?
+
+  ipAddress String?
+  userAgent String?
+
+  /// Set once MFA is satisfied. Absent means the session is half-authenticated
+  /// and may do nothing but complete the challenge.
+  mfaVerifiedAt DateTime?
+  /// Last re-authentication, for privileged actions (§8.6).
+  reauthedAt    DateTime?
+
+  idleExpiresAt     DateTime
+  absoluteExpiresAt DateTime
+  lastSeenAt        DateTime  @default(now())
+  revokedAt         DateTime?
+  revokedReason     String?
+  createdAt         DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([idleExpiresAt])
+  @@map("sessions")
+}
+
+/// Machine credential, workspace-scoped (§8.6).
+model ApiKey {
+  id             String   @id
+  organizationId String
+  workspaceId    String
+  name           String
+  /// Stored plainly so a user can recognise a key in a list; the rest is hashed.
+  prefix         String
+  tokenHash      String   @unique
+  last4          String
+  scopes         String[]
+  environment    String   @default("test")
+
+  createdById String?
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, revokedAt])
+  @@index([prefix])
+  @@index([organizationId])
+  @@map("api_keys")
+}
+
+/// The tenant's data key, wrapped by the master key (§8.5 layer 3).
+///
+/// Destroying this row crypto-shreds every ciphertext belonging to the tenant,
+/// including in backups where physical deletion is impractical. `destroyedAt`
+/// records that it happened; the wrapped key is blanked, not the row, so a
+/// deletion certificate has something to point at.
+model TenantEncryptionKey {
+  organizationId String    @id
+  wrappedKey     String
+  masterKeyId    String
+  rotatedAt      DateTime?
+  destroyedAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_encryption_keys")
 }
 
 // ─── Customers and conversations (§18) ──────────────────────────────────────
@@ -150,6 +384,10 @@ model Conversation {
   subject          String?
   status           ConversationStatus @default(OPEN)
   priority         Priority           @default(NORMAL)
+  /// Authority flows through the queue: a lead's power over a ticket comes from
+  /// leading the queue it sits in, not from a column on the ticket (§8.4).
+  queueId          String?
+  assigneeId       String?
   slaDueAt         DateTime?
   openedAt         DateTime           @default(now())
   closedAt         DateTime?
@@ -158,9 +396,13 @@ model Conversation {
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   customer  Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  queue     Queue?    @relation(fields: [queueId], references: [id], onDelete: SetNull)
+  assignee  User?     @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
   messages  Message[]
 
   @@unique([workspaceId, channel, externalTicketId])
+  @@index([queueId, status])
+  @@index([assigneeId, status])
   @@index([workspaceId, status, openedAt])
   @@index([organizationId])
   @@map("conversations")
@@ -538,7 +780,10 @@ enum IdempotencyStatus {
 model IdempotencyKey {
   id             String            @id
   organizationId String
-  workspaceId    String
+  /// Recorded for context, not for scoping. Idempotency is an ORGANIZATION
+  /// concern: the caller does not choose the scope, and a workspace supplied by
+  /// the caller would be a scope the caller controls — which is not a scope.
+  workspaceId    String?
   key            String
   /// Method + path, so the same key on a different endpoint is a different
   /// operation rather than a false hit.
@@ -552,9 +797,9 @@ model IdempotencyKey {
   completedAt    DateTime?
   expiresAt      DateTime
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  @@unique([workspaceId, endpoint, key])
+  @@unique([organizationId, endpoint, key])
   @@index([expiresAt])
   @@index([organizationId])
   @@map("idempotency_keys")

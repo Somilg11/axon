@@ -8,9 +8,9 @@
  * an export, a cache, and a prompt.
  */
 import { NotFoundError, newId, redactString } from '@axon/core'
-import { tenantWhere, type Prisma, type TenantScope } from '@axon/db'
+import { appendAudit, tenantWhere, type Prisma, type TenantScope } from '@axon/db'
 import { conversationStateMachine, type ConversationStatus } from '@axon/domain'
-import type { ServiceContext } from './context.js'
+import { requireWorkspace, type ServiceContext, type WriteOptions } from './context.js'
 import { toConversation, toMessage } from './serializers.js'
 import { mapPage, toPage, toPrismaArgs, type PaginationParams } from '../lib/pagination.js'
 
@@ -76,12 +76,12 @@ export class ConversationService {
     const now = this.context.clock.now()
     const conversationId = newId('cnv')
 
-    return this.prisma.$transaction(async (tx) => {
-      const conversation = await tx.conversation.create({
+    return this.context.atomic(async (db) => {
+      const conversation = await db.conversation.create({
         data: {
           id: conversationId,
           organizationId: scope.organizationId,
-          workspaceId: scope.workspaceId!,
+          workspaceId: requireWorkspace(scope),
           customerId: input.customerId ?? null,
           channel: input.channel,
           externalTicketId: input.externalTicketId ?? null,
@@ -92,11 +92,11 @@ export class ConversationService {
         },
       })
 
-      await tx.message.create({
+      await db.message.create({
         data: {
           id: newId('msg'),
           organizationId: scope.organizationId,
-          workspaceId: scope.workspaceId!,
+          workspaceId: requireWorkspace(scope),
           conversationId: conversation.id,
           direction: 'INBOUND',
           authorType: 'CUSTOMER',
@@ -124,12 +124,14 @@ export class ConversationService {
     const conversation = await this.getOrThrow(scope, conversationId)
     const now = this.context.clock.now()
 
-    return this.prisma.$transaction(async (tx) => {
-      const message = await tx.message.create({
+    return this.context.atomic(async (db) => {
+      const message = await db.message.create({
         data: {
           id: newId('msg'),
           organizationId: scope.organizationId,
-          workspaceId: scope.workspaceId!,
+          // The message lands in the conversation's workspace, never in one the
+          // caller names — otherwise a reply could be filed somewhere else.
+          workspaceId: conversation.workspaceId,
           conversationId: conversation.id,
           direction: input.direction,
           authorType: input.authorType,
@@ -145,7 +147,7 @@ export class ConversationService {
       // 72h is a headline quality metric (§11.1) — and it is unmeasurable if a
       // reopen looks like a fresh ticket.
       if (input.direction === 'INBOUND' && conversation.status === 'RESOLVED') {
-        await tx.conversation.update({
+        await db.conversation.update({
           where: { id: conversation.id },
           data: { status: 'OPEN', closedAt: null },
         })
@@ -155,18 +157,40 @@ export class ConversationService {
     })
   }
 
-  async updateStatus(scope: TenantScope, conversationId: string, next: ConversationStatus) {
+  async updateStatus(
+    scope: TenantScope,
+    conversationId: string,
+    next: ConversationStatus,
+    options: WriteOptions = {},
+  ) {
     const conversation = await this.getOrThrow(scope, conversationId)
     conversationStateMachine.assert(conversation.status, next, undefined)
 
     const now = this.context.clock.now()
-    const updated = await this.prisma.conversation.update({
-      where: { id: conversation.id },
-      data: {
-        status: next,
-        closedAt: next === 'CLOSED' || next === 'RESOLVED' ? now : null,
-      },
+
+    return this.context.atomic(async (db) => {
+      const updated = await db.conversation.update({
+        where: { id: conversation.id },
+        data: {
+          status: next,
+          closedAt: next === 'CLOSED' || next === 'RESOLVED' ? now : null,
+        },
+      })
+
+      await appendAudit(db, {
+        organizationId: scope.organizationId,
+        workspaceId: conversation.workspaceId,
+        actorType: options.actor?.type ?? 'SYSTEM',
+        actorId: options.actor?.id ?? null,
+        action: 'conversation.status_changed',
+        targetType: 'conversation',
+        targetId: conversation.id,
+        before: { status: conversation.status },
+        after: { status: next },
+        requestId: options.requestId ?? null,
+      })
+
+      return toConversation(updated)
     })
-    return toConversation(updated)
   }
 }
