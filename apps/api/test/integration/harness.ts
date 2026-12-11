@@ -31,6 +31,7 @@ import { createLogger } from '@axon/telemetry'
 import type { Redis } from 'ioredis'
 import { loadApiEnv } from '../../src/env.js'
 import { buildServer } from '../../src/server.js'
+import type { ModelPort } from '@axon/agents'
 
 /** Rate limiting has its own test; here an in-memory store is fine. */
 const redisStub = { ping: async () => 'PONG' } as unknown as Redis
@@ -83,7 +84,10 @@ const DEFAULT_MEMBERS: SeedMember[] = [
   },
 ]
 
-export async function createHarness(members: SeedMember[] = DEFAULT_MEMBERS): Promise<TestHarness> {
+export async function createHarness(
+  members: SeedMember[] = DEFAULT_MEMBERS,
+  agentModel?: ModelPort,
+): Promise<TestHarness> {
   const prisma = ownerClient()
   const organizationId = newOrganizationId()
   const workspaceId = newWorkspaceId()
@@ -147,7 +151,7 @@ export async function createHarness(members: SeedMember[] = DEFAULT_MEMBERS): Pr
   const appPrisma = createPrismaClient({ databaseUrl: env.DATABASE_URL })
 
   const app = await buildServer(
-    { env, prisma: appPrisma, redis: redisStub },
+    { env, prisma: appPrisma, redis: redisStub, agentModel },
     createLogger({ serviceName: 'test', level: 'error', pretty: false }),
   )
 

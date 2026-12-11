@@ -5,6 +5,7 @@ import { customerRoutes } from './customers.js'
 import { orderRoutes } from './orders.js'
 import { paymentRoutes } from './payments.js'
 import { refundRoutes } from './refunds.js'
+import { runRoutes } from './runs.js'
 
 /**
  * The public v1 surface.
@@ -20,4 +21,5 @@ export const v1Routes: FastifyPluginAsync = async (app) => {
   await app.register(paymentRoutes)
   await app.register(refundRoutes)
   await app.register(conversationRoutes)
+  await app.register(runRoutes)
 }

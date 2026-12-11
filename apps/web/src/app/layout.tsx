@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import '@/styles/globals.css'
 
 export const metadata: Metadata = {
-  title: { default: 'AXON', template: '%s · AXON' },
+  title: { default: 'axon', template: '%s · axon' },
   description:
     'Autonomous Experience & Resolution Network — AI agents that resolve customer issues, not just respond to them.',
   robots: { index: false, follow: false },

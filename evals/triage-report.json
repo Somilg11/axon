@@ -1,0 +1,11 @@
+{
+  "promptVersion": "triage/1.0.0",
+  "datasetSize": 50,
+  "evaluated": 0,
+  "status": "blocked_missing_provider",
+  "reason": "No provider key is configured. No live model accuracy is claimed.",
+  "provisionalTarget": 0.9,
+  "accuracy": null,
+  "passed": null,
+  "results": []
+}

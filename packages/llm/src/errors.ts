@@ -7,6 +7,7 @@
  */
 import { AppError, DependencyError, DependencyTimeoutError, ErrorCode } from '@axon/core'
 import type { ProviderName } from './types.js'
+import type { LlmCallMetadata } from './types.js'
 
 export type LlmFailureKind =
   | 'rate_limit'
@@ -30,6 +31,7 @@ export class LlmError extends AppError {
   readonly provider: ProviderName
   readonly model: string
   readonly kind: LlmFailureKind
+  readonly metadata?: LlmCallMetadata
 
   constructor(args: {
     provider: ProviderName
@@ -37,6 +39,7 @@ export class LlmError extends AppError {
     kind: LlmFailureKind
     message: string
     cause?: unknown
+    metadata?: LlmCallMetadata
   }) {
     super({
       code: args.kind === 'timeout' ? ErrorCode.DEPENDENCY_TIMEOUT : ErrorCode.DEPENDENCY_FAILED,
@@ -49,6 +52,7 @@ export class LlmError extends AppError {
     this.provider = args.provider
     this.model = args.model
     this.kind = args.kind
+    this.metadata = args.metadata
   }
 
   get shouldFailover(): boolean {

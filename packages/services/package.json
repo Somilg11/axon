@@ -17,7 +17,8 @@
     "@axon/contracts": "workspace:*",
     "@axon/core": "workspace:*",
     "@axon/db": "workspace:*",
-    "@axon/domain": "workspace:*"
+    "@axon/domain": "workspace:*",
+    "@axon/auth": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.7.3",

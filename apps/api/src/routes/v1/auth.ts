@@ -1,6 +1,9 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
 import { UnauthenticatedError } from '@axon/core'
+import { MasterKey } from '@axon/crypto'
+import { v1 } from '@axon/contracts'
+import { registerWorkspace } from '../../services/signup-service.js'
 import { parseBody } from './helpers.js'
 
 const login = z.object({
@@ -22,6 +25,20 @@ const mfa = z.object({ code: z.string().min(6).max(8) })
  */
 export const authRoutes: FastifyPluginAsync = async (app) => {
   const { auth: service, sessions } = app.axon.services
+
+  app.post(
+    '/auth/register',
+    { config: { public: true, rateLimit: { max: 5, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const body = parseBody(v1.auth.registerAccount, request)
+      const result = await registerWorkspace(
+        app.axon.prisma,
+        MasterKey.fromBase64(app.axon.env.MASTER_ENCRYPTION_KEY),
+        body,
+      )
+      return reply.status(201).send(result)
+    },
+  )
 
   app.post('/auth/login', { config: { public: true } }, async (request, reply) => {
     const body = parseBody(login, request)

@@ -1,0 +1,111 @@
+.workspace {
+  position: relative;
+  min-height: 100dvh;
+  background: #08070b;
+}
+.ambient {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 120px;
+  opacity: 0.15;
+  pointer-events: none;
+  mask-image: linear-gradient(#000, transparent);
+}
+.brand {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  border: 1px solid #a98cf0;
+  border-radius: 9px;
+  background: #7955d9;
+  box-shadow:
+    inset 0 1px #d3c2ff88,
+    inset 0 -3px #513398,
+    0 0 0 3px #141217;
+}
+.note {
+  position: relative;
+  overflow: hidden;
+  padding: 14px;
+  border: 1px solid #3a294b;
+  border-radius: 11px;
+  background: #110d18;
+}
+.notePixels {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.25;
+  pointer-events: none;
+}
+.metric {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid #28232f;
+  border-radius: 12px;
+  background: #0d0b11;
+  padding: 20px;
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+}
+.metric:hover {
+  border-color: #765399;
+  background: #130e1b;
+}
+.hero {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 24px;
+  border: 1px solid #3e2a55;
+  border-radius: 16px;
+  padding: 22px;
+  background: #110c19;
+}
+.heroPixels {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.2;
+  pointer-events: none;
+  mask-image: linear-gradient(100deg, #0005, #000 85%);
+}
+.welcome {
+  font-family: 'AXON Serif', Georgia, serif;
+  font-size: 23px;
+  font-weight: 400;
+  color: #c7aedf;
+}
+
+.signOut {
+  height: 35px;
+  gap: 9px;
+  padding: 0 14px;
+  border: 1px solid #a98cf0;
+  border-radius: 10px;
+  background: #7955d9;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow:
+    inset 0 -3px #513398,
+    0 0 0 4px #151219;
+  transition:
+    background-color 150ms,
+    border-color 150ms;
+}
+.signOut:hover {
+  background: #9068ed;
+  border-color: #c0a6ff;
+}
+.signOut:active {
+  box-shadow:
+    inset 0 2px #513398,
+    0 0 0 4px #151219;
+}

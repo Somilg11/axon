@@ -18,6 +18,7 @@ import underPressure from '@fastify/under-pressure'
 import Fastify from 'fastify'
 import type { Redis } from 'ioredis'
 import type { PrismaClient } from '@axon/db'
+import type { ModelPort } from '@axon/agents'
 import { buildOpenApiDocument } from '@axon/contracts'
 import type { Logger } from '@axon/telemetry'
 import { systemClock, type Clock } from '@axon/core'
@@ -45,6 +46,8 @@ import {
 } from './services/index.js'
 
 export interface AxonServices {
+  /** Test edge: production always uses @axon/llm. */
+  agentModel?: ModelPort
   env: ApiEnv
   prisma: PrismaClient
   redis: Redis

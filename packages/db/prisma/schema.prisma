@@ -400,6 +400,7 @@ model Conversation {
   queue     Queue?    @relation(fields: [queueId], references: [id], onDelete: SetNull)
   assignee  User?     @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
   messages  Message[]
+  runs      Run[]
 
   @@unique([workspaceId, channel, externalTicketId])
   @@index([queueId, status])
@@ -913,4 +914,77 @@ model AuditLog {
   @@index([organizationId, createdAt])
   @@index([targetType, targetId])
   @@map("audit_logs")
+}
+
+
+/// Shadow runs never authorize a business write. Phase 8 owns execution (§4.1).
+model Run {
+  id                  String    @id
+  organizationId      String
+  workspaceId         String
+  conversationId      String
+  mode                String
+  status              String    @default("RUNNING")
+  autonomyLevel       Int       @default(0)
+  category            String?
+  rootCause           String?
+  confidence          Float?
+  injectionSuspected  Boolean   @default(false)
+  promptVersion       String?
+  summary             String?
+  tokenCount          Int       @default(0)
+  costCredits         Float     @default(0)
+  createdAt           DateTime  @default(now())
+  completedAt         DateTime?
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  steps RunStep[]
+  evidence Evidence[]
+  @@index([organizationId, workspaceId, createdAt])
+  @@index([organizationId, conversationId])
+  @@map("runs")
+}
+
+/// Sequence is allocated under a row lock; reconnects replay this durable order (§9.3).
+model RunStep {
+  id             String @id
+  organizationId String
+  workspaceId    String
+  runId          String
+  sequence       Int
+  kind           String
+  status         String @default("STARTED")
+  inputHash      String
+  input          Json
+  output         Json @default("{}")
+  promptVersion  String?
+  provider       String?
+  model          String?
+  modelVersion   String?
+  inputTokens    Int @default(0)
+  outputTokens   Int @default(0)
+  costCredits    Float @default(0)
+  latencyMs      Int @default(0)
+  startedAt      DateTime @default(now())
+  completedAt    DateTime?
+  run Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+  evidence Evidence[]
+  @@unique([runId, sequence])
+  @@index([organizationId, runId])
+  @@map("run_steps")
+}
+
+model Evidence {
+  id             String @id
+  organizationId String
+  workspaceId    String
+  runId          String
+  stepId         String
+  tool           String
+  args           Json
+  result         Json
+  createdAt      DateTime @default(now())
+  run Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step RunStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  @@index([organizationId, runId])
+  @@map("evidence")
 }

@@ -298,10 +298,10 @@ idempotency exists to absorb into a permanent one. The tests caught it.
   after memberships and organizations: **anything consulted to establish the
   tenant cannot require the tenant to already be established.**
 
-## Phase 4 — Dashboard + Resolution Trace UI (fed by mock runs)
+## Phase 4: Dashboard + Resolution Trace UI (implemented)
 
 **Goal:** build the trace UI _before_ the agents, so the `runs` / `run_steps` schema is forced correct.
-**Estimate:** 1 week. Parallelisable with P3.
+**Status:** implemented and locally verified.
 
 ### Build
 
@@ -315,17 +315,32 @@ idempotency exists to absorb into a permanent one. The tests caught it.
 
 ### Exit criteria
 
-- [ ] Trace renders the §9.3 reference run end-to-end from mock data
-- [ ] SSE stream survives reconnect and backfills missed steps
-- [ ] Unmask action produces an audit row naming field + reason
+- [x] Trace renders the §9.3 reference run end-to-end from mock data
+- [x] SSE stream survives reconnect and backfills missed steps
+- [x] Unmask action produces an audit row naming field + reason
 - [ ] `run_steps` schema frozen and reviewed — this table is the explainability, forensics, and eval product
 
 ---
 
-## Phase 5 — Triage Agent
+### Delivered
+
+The public API persists `runs`, `run_steps`, and `evidence` under forced RLS.
+Authenticated SSE replays ordered steps with `Last-Event-ID` backfill and short
+transactions. The portal includes queue filters, local saved views, virtualized
+rows, a three-pane detail view, live trace replay, and a labelled approval preview.
+Unmasking checks both resource reach and the PII attribute and records the field,
+reason, and actor atomically. The run schema is implemented; external schema review
+remains an unchecked acceptance item above.
+
+The portal also has a public landing, dedicated login/signup, server-validated
+protected pages, scoped workspaces, a mobile sheet, and shadcn form controls.
+Marketing styling follows the user's Impulse reference with a purple palette.
+Trazo provides decorative drawings. The moon footer is generated artwork.
+
+## Phase 5: Triage Agent (implemented, live evaluation pending)
 
 **Goal:** first LLM in the system. Read-only, tightly schema-constrained. Ships at **L0 shadow**.
-**Estimate:** 0.5 week.
+**Status:** runtime implemented. Live acceptance is blocked until a provider key is configured.
 
 ### Build
 
@@ -340,16 +355,25 @@ idempotency exists to absorb into a permanent one. The tests caught it.
 ### Exit criteria
 
 - [ ] 50-ticket eval set passing agreed accuracy floor, report committed to `evals/`
-- [ ] Every triage run writes a `run_steps` row with tokens, cost, latency, `prompt_version`
-- [ ] Injection fixture raises the flag and does not alter classification authority
-- [ ] Runs at L0: recommendations visible in the UI, nothing executed
+- [x] Every triage run writes a `run_steps` row with tokens, cost, latency, `prompt_version`
+- [x] Injection fixture raises the flag and does not alter classification authority
+- [x] Runs at L0: recommendations visible in the UI, nothing executed
 
 ---
 
-## Phase 6 — Investigation Agent
+### Validation boundary
+
+`@axon/agents` supplies strict schemas, versioned prompts, untrusted-data wrapping,
+injection/human-request signals, duplicate recommendations, and context bounds.
+The existing LLM wrapper now performs one schema repair and meters both generations.
+No thread merge or ticket update executes in L0. The 50-ticket corpus and live runner
+are in `evals/`; the checked-in report explicitly records no live evaluation when
+provider keys are absent. The provisional 90% target requires product agreement.
+
+## Phase 6: Investigation Agent (implemented, live evaluation pending)
 
 **Goal:** the milestone that proves the thesis — ticket → real system reads → correct root cause.
-**Estimate:** 1 week.
+**Status:** runtime implemented and verified with a controlled model and real gateway/database.
 
 ### Build
 
@@ -362,12 +386,22 @@ idempotency exists to absorb into a permanent one. The tests caught it.
 
 ### Exit criteria
 
-- [ ] Payment-webhook-failure fixture yields `PAYMENT_WEBHOOK_FAILURE` with correct evidence, reproducibly
-- [ ] Prompt token count stays flat as evidence grows (projection working)
-- [ ] Budget exhaustion escalates cleanly with partial evidence attached
+- [x] Payment-webhook-failure fixture yields `PAYMENT_WEBHOOK_FAILURE` with correct evidence, reproducibly
+- [x] Prompt projection remains bounded as raw evidence grows (structural test; live token profiling pending)
+- [x] Budget exhaustion escalates cleanly with partial evidence attached
 - [ ] Root-cause accuracy scored on the eval set
 
 ---
+
+### Validation boundary
+
+Read requests are restricted twice: a strict model schema and a gateway allowlist.
+Trusted customer-linked resource ids bound what the model may request. Each read
+persists full redacted evidence; only a bounded diagnostic projection enters the
+next prompt. Repeated reads, invalid citations, unknown causes, and exhausted
+budgets escalate with partial evidence. Integration tests leave the order and
+payment unchanged while diagnosing the webhook fixture. Broader live root-cause
+accuracy is not claimed; the final acceptance item remains open.
 
 ## Phase 7 — Knowledge Agent
 

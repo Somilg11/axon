@@ -16,6 +16,7 @@ import { z } from 'zod'
 import { healthResponse } from './common/health.js'
 import { problemDetails } from './common/primitives.js'
 import { registerV1Paths } from './v1/openapi-paths.js'
+import { registerRunPaths } from './v1/run-paths.js'
 
 extendZodWithOpenApi(z)
 
@@ -52,6 +53,7 @@ registry.registerPath({
 })
 
 registerV1Paths(registry)
+registerRunPaths(registry)
 
 export function buildOpenApiDocument(): OpenAPIObject {
   const generator = new OpenApiGeneratorV31(registry.definitions)

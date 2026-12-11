@@ -30,7 +30,7 @@ export default function GlobalError({
         <div style={{ maxWidth: 420, padding: 24 }}>
           <h1 style={{ fontSize: 15, fontWeight: 500, margin: '0 0 8px' }}>Application error</h1>
           <p style={{ color: '#8a8f98', margin: '0 0 16px' }}>
-            AXON failed to start rendering. The error has been logged.
+            axon failed to start rendering. The error has been logged.
           </p>
           {error.digest && (
             <p style={{ color: '#8a8f98', fontFamily: 'monospace', fontSize: 12 }}>

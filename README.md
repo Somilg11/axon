@@ -55,7 +55,10 @@ curl -s localhost:4000/v1/orders -H "authorization: Bearer $TOKEN"
 
 | Surface              | URL                                |
 | -------------------- | ---------------------------------- |
-| Web portal           | http://localhost:3000              |
+| Landing              | http://localhost:3000              |
+| Sign in              | http://localhost:3000/login        |
+| Create workspace     | http://localhost:3000/signup       |
+| Dashboard            | http://localhost:3000/dashboard    |
 | API                  | http://localhost:4000              |
 | API health           | http://localhost:4000/health/ready |
 | Metrics              | http://localhost:4000/metrics      |
@@ -273,23 +276,23 @@ reproduces it, and that test stays in the regression set forever.
 Phased plan in [`docs/phases.md`](./docs/phases.md). Specification in
 [`docs/axon.md`](./docs/axon.md).
 
-| Phase |                                    |             |
-| ----- | ---------------------------------- | ----------- |
-| **0** | Foundation                         | ✅ complete |
-| 1     | Deterministic support core (no AI) | next        |
-| 2     | Tenancy, RBAC, audit               |             |
-| 3     | MCP gateway                        |             |
-| 4     | Dashboard + resolution trace UI    |             |
-| 5     | Triage agent                       |             |
-| 6     | Investigation agent                |             |
-| 7     | Knowledge agent                    |             |
-| 8     | Resolution + policy + verification |             |
-| 9     | Orchestrator hardening             |             |
-| 10    | Channel integration                |             |
-| 11    | QA, evals, feedback loop           |             |
-| 12    | Super-admin portal                 |             |
-| 13    | Commercial + compliance            |             |
-| 14    | Scale                              |             |
+| Phase |                                    |                                      |
+| ----- | ---------------------------------- | ------------------------------------ |
+| **0** | Foundation                         | ✅ complete                          |
+| 1     | Deterministic support core (no AI) | next                                 |
+| 2     | Tenancy, RBAC, audit               |                                      |
+| 3     | MCP gateway                        |                                      |
+| 4     | Dashboard + resolution trace UI    | implemented; schema review pending   |
+| 5     | Triage agent                       | implemented; live evaluation pending |
+| 6     | Investigation agent                | implemented; live evaluation pending |
+| 7     | Knowledge agent                    |                                      |
+| 8     | Resolution + policy + verification |                                      |
+| 9     | Orchestrator hardening             |                                      |
+| 10    | Channel integration                |                                      |
+| 11    | QA, evals, feedback loop           |                                      |
+| 12    | Super-admin portal                 |                                      |
+| 13    | Commercial + compliance            |                                      |
+| 14    | Scale                              |                                      |
 
 **Shipped in Phase 3:** the MCP gateway — the only path from an agent to the
 world · 14 declarative tools, each with strict schemas, live-state constraints,
@@ -347,3 +350,31 @@ CI runs on pull requests only, scaled to the target branch:
 ## License
 
 Proprietary. All rights reserved.
+
+## Shadow workspace
+
+The portal uses lowercase **axon** branding. Its landing, login, signup, and
+workspace share the purple theme, pixel texture, and shadcn controls. Protected
+pages validate sessions on the server. Signed-in visitors to `/`, `/login`, or
+`/signup` return to `/dashboard`; logout revokes the session and returns home.
+New registration creates a separate L0 organization, two workspaces, an envelope
+key, an owner membership, and an audited session in one transaction.
+
+Open a conversation and choose **Demo trace** without a provider key. The demo
+is labelled synthetic and does not mutate business records. **Triage** and
+**Investigate** use the configured provider through `@axon/llm`. They record
+model attribution, usage, costs, ordered steps, and read evidence. All agent
+work remains L0, so recommendations never execute business writes.
+
+`pnpm --filter @axon/agents eval` runs the 50-ticket live triage evaluation after
+an LLM provider is configured in `.env`. Missing keys produce an honest blocked
+report in `evals/triage-report.json`. Controlled-response tests do not establish
+live model accuracy. Phase 5 and Phase 6 live acceptance gates remain open.
+
+Run workers are currently in-process. Durable recovery and interrupted-run
+watchdogs remain Phase 9 work. Development and production web output use
+separate directories so a build does not overwrite a running dev server.
+
+Design reference: [Impulse](https://impulse-api.vercel.app/), supplied by the user.
+Decorative SVGs: [Trazo](https://trazo.akoder.xyz/), MIT, by Aditya Ojha. Its license
+is included at `apps/web/public/credits/Trazo-LICENSE.txt`. Fonts are served locally.

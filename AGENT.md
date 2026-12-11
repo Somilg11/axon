@@ -17,7 +17,10 @@ Read this before writing code. It encodes decisions that are expensive to revers
 ## 1. Current state
 
 **Phases 0–3 are complete** (foundation, deterministic support core, tenancy /
-RBAC / audit, MCP gateway). Phase 4 (dashboard + resolution trace UI) is next.
+RBAC / audit, MCP gateway). Phase 4 UI and trace persistence are implemented;
+external schema review remains open. Phases 5 and 6 are implemented in L0 shadow
+mode, with live model acceptance pending provider configuration. Phase 7 is next
+in implementation order. See `docs/phases.md` for checked and unchecked gates.
 
 Do not build a later phase's feature early. The ordering is not bureaucratic: the
 MCP gateway is testable with no LLM in the loop precisely because the world it

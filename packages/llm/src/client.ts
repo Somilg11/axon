@@ -16,7 +16,7 @@
  * Cost ceilings are enforced here, outside the model, for the same reason
  * refund caps are enforced in the gateway: no prompt can raise its own budget.
  */
-import { generateObject, generateText } from 'ai'
+import { generateObject, generateText, NoObjectGeneratedError } from 'ai'
 import type { z } from 'zod'
 import {
   CircuitBreaker,
@@ -25,6 +25,7 @@ import {
   InternalError,
   backoffDelay,
   systemClock,
+  redactString,
   type Clock,
 } from '@axon/core'
 import {
@@ -92,18 +93,44 @@ export class LlmClient {
     options: StructuredOptions<S>,
   ): Promise<StructuredResult<z.infer<S>>> {
     return this.execute(options, async (model, signal) => {
-      const result = await generateObject({
-        model,
-        schema: options.schema,
-        schemaName: options.schemaName,
-        schemaDescription: options.schemaDescription,
-        system: options.system,
-        prompt: options.prompt,
-        temperature: options.temperature ?? 0,
-        maxTokens: options.maxTokens,
-        abortSignal: signal,
-      })
-      return { value: result.object as z.infer<S>, rawUsage: result.usage }
+      let repairUsage = { promptTokens: 0, completionTokens: 0 }
+      let feedback = ''
+      for (let repair = 0; repair < 2; repair++) {
+        try {
+          const result = await generateObject({
+            model,
+            schema: options.schema,
+            schemaName: options.schemaName,
+            schemaDescription: options.schemaDescription,
+            system: options.system,
+            prompt: options.prompt + feedback,
+            temperature: options.temperature ?? 0,
+            maxTokens: options.maxTokens,
+            abortSignal: signal,
+            maxRetries: 0,
+          })
+          return {
+            value: result.object as z.infer<S>,
+            rawUsage: {
+              promptTokens: result.usage.promptTokens + repairUsage.promptTokens,
+              completionTokens: result.usage.completionTokens + repairUsage.completionTokens,
+            },
+          }
+        } catch (error) {
+          if (!NoObjectGeneratedError.isInstance(error)) throw error
+          repairUsage = {
+            promptTokens: repairUsage.promptTokens + (error.usage?.promptTokens ?? 0),
+            completionTokens: repairUsage.completionTokens + (error.usage?.completionTokens ?? 0),
+          }
+          if (repair === 1) {
+            // Preserve already-spent tokens even though no schema-valid answer exists.
+            Object.assign(error, { usage: repairUsage })
+            throw error
+          }
+          feedback = `\nYour last output failed the schema. Return a corrected object. Validation feedback: ${redactString(error.cause instanceof Error ? error.cause.message : error.message).slice(0, 500)}`
+        }
+      }
+      throw new InternalError('Structured repair exhausted.')
     })
   }
 
@@ -117,6 +144,7 @@ export class LlmClient {
         temperature: options.temperature ?? 0.2,
         maxTokens: options.maxTokens,
         abortSignal: signal,
+        maxRetries: 0,
       })
       return { value: result.text, rawUsage: result.usage }
     })
@@ -249,6 +277,22 @@ export class LlmClient {
           } catch (error) {
             lastError = error
             const kind = classifyProviderError(error)
+            const failedUsage = normalizeUsage(
+              (error as { usage?: Record<string, unknown> })?.usage ?? {},
+            ).usage
+            const failedMetadata: LlmCallMetadata = {
+              provider: ref.provider,
+              model: ref.model,
+              label: ref.label,
+              step: options.step,
+              usage: failedUsage,
+              costCredits: priceCall(ref.model, failedUsage.inputTokens, failedUsage.outputTokens)
+                .credits,
+              latencyMs: this.clock.epochMs() - startedAt,
+              attempt,
+              failedOver: [...failedOver],
+              promptVersion: options.promptVersion,
+            }
             llmCallDuration.observe(
               { provider: ref.provider, model: ref.model, step: options.step, outcome: kind },
               (this.clock.epochMs() - startedAt) / 1000,
@@ -263,6 +307,7 @@ export class LlmClient {
                     kind,
                     message: error instanceof Error ? error.message : String(error),
                     cause: error,
+                    metadata: failedMetadata,
                   })
 
             // Same-model retry only for transient kinds; anything else goes

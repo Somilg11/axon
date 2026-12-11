@@ -1,5 +1,25 @@
 @import 'tailwindcss';
+@source '../../../../packages/ui/src';
 @import 'tw-animate-css';
+@font-face {
+  font-family: 'AXON Geist';
+  src: url('/fonts/geist-latin.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: 'AXON Serif';
+  src: url('/fonts/instrument-serif-latin.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'AXON Serif';
+  src: url('/fonts/instrument-serif-italic-latin.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 400;
+  font-style: italic;
+}
 
 /**
  * AXON design tokens — Linear-inspired (linear.app).
@@ -56,7 +76,7 @@
   --card-foreground: oklch(0.97 0.002 260);
   --popover: oklch(0.195 0.004 260);
   --popover-foreground: oklch(0.97 0.002 260);
-  --primary: oklch(0.62 0.16 279);
+  --primary: oklch(0.62 0.19 294);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.23 0.005 260);
   --secondary-foreground: oklch(0.97 0.002 260);
@@ -70,7 +90,7 @@
   /* Hairlines, not walls. */
   --border: oklch(0.27 0.005 260);
   --input: oklch(0.3 0.005 260);
-  --ring: oklch(0.62 0.16 279);
+  --ring: oklch(0.62 0.19 294);
 
   --success: oklch(0.72 0.16 155);
   --warning: oklch(0.79 0.15 78);
@@ -106,9 +126,9 @@
   --radius-lg: calc(var(--radius) + 2px);
 
   --font-sans:
-    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  --font-mono:
-    'Berkeley Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+    'AXON Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
+  --font-mono: 'Berkeley Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
 
   /* Fast and eased-out. Linear never bounces. */
   --ease-out-quad: cubic-bezier(0.25, 0.46, 0.45, 0.94);
@@ -192,5 +212,14 @@
       transparent 0
     );
     background-size: 32px 32px;
+  }
+}
+
+@layer components {
+  .portal-input {
+    @apply border-border bg-background text-foreground focus:border-primary h-8 rounded-md border px-2.5 text-xs outline-none;
+  }
+  .portal-button {
+    @apply border-border bg-card hover:bg-accent h-8 rounded-md border px-3 text-xs transition-colors disabled:cursor-wait disabled:opacity-50;
   }
 }
