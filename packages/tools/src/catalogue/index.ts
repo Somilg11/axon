@@ -2,10 +2,12 @@ import { ToolRegistry } from '../registry.js'
 import { controlTools } from './control.js'
 import { readTools } from './reads.js'
 import { writeTools } from './writes.js'
+import { searchKnowledge } from './knowledge.js'
 
 export * from './reads.js'
 export * from './writes.js'
 export * from './control.js'
+export * from './knowledge.js'
 
 /**
  * The standard catalogue.
@@ -22,5 +24,6 @@ export function createStandardRegistry(): ToolRegistry {
   registry.registerAll(readTools)
   registry.registerAll(writeTools)
   registry.registerAll(controlTools)
+  registry.register(searchKnowledge)
   return registry
 }

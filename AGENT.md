@@ -19,8 +19,11 @@ Read this before writing code. It encodes decisions that are expensive to revers
 **Phases 0–3 are complete** (foundation, deterministic support core, tenancy /
 RBAC / audit, MCP gateway). Phase 4 UI and trace persistence are implemented;
 external schema review remains open. Phases 5 and 6 are implemented in L0 shadow
-mode, with live model acceptance pending provider configuration. Phase 7 is next
-in implementation order. See `docs/phases.md` for checked and unchecked gates.
+mode, with live model acceptance pending provider configuration. Phase 7 is in
+progress: Markdown ingestion, workspace-local hybrid retrieval, typed policy
+constraints, MCP search, and the retrieval preview are implemented. Remaining
+Phase 7 work and validation limits are recorded in `docs/knowledge.md` and
+`docs/phases.md`. Phase 8 has not started.
 
 Do not build a later phase's feature early. The ordering is not bureaucratic: the
 MCP gateway is testable with no LLM in the loop precisely because the world it

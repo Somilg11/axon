@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start --port 3000",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "lint": "eslint src"
   },
   "dependencies": {
@@ -27,6 +28,7 @@
     "trazo-stickers": "^0.8.0"
   },
   "devDependencies": {
+    "vitest": "^2.1.8",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/react": "^19.0.7",
     "@types/react-dom": "^19.0.3",

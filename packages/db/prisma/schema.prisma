@@ -752,10 +752,58 @@ model KnowledgeDocument {
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
+  chunks KnowledgeChunk[]
+  constraints KnowledgeConstraint[]
+
   @@unique([workspaceId, sourceType, sourceRef])
+  @@unique([id, organizationId, workspaceId])
   @@index([workspaceId, status])
   @@index([organizationId])
   @@map("knowledge_documents")
+}
+
+/// Partitioned by workspace. Vector and lexical indexes exist only on each workspace partition (§6).
+model KnowledgeChunk {
+  id String
+  organizationId String
+  workspaceId String
+  documentId String
+  ordinal Int
+  heading String
+  content String
+  tokens Int
+  jurisdiction String
+  productLine String
+  embeddingModel String
+  embedding Unsupported("vector(384)")
+  search Unsupported("tsvector")?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  document KnowledgeDocument @relation(fields: [documentId, organizationId, workspaceId], references: [id, organizationId, workspaceId], onDelete: Cascade)
+
+  @@id([workspaceId, id])
+  @@unique([workspaceId, documentId, ordinal])
+  @@index([organizationId])
+  @@map("kb_chunks")
+}
+
+model KnowledgeConstraint {
+  id String @id
+  organizationId String
+  workspaceId String
+  documentId String
+  key String
+  value Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  document KnowledgeDocument @relation(fields: [documentId, organizationId, workspaceId], references: [id, organizationId, workspaceId], onDelete: Cascade)
+
+  @@unique([documentId, key])
+  @@index([organizationId])
+  @@index([workspaceId])
+  @@map("kb_constraints")
 }
 
 // ─── Idempotency (§21) ──────────────────────────────────────────────────────

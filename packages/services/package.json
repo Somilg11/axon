@@ -14,6 +14,7 @@
     "lint": "eslint src"
   },
   "dependencies": {
+    "@axon/knowledge": "workspace:*",
     "@axon/contracts": "workspace:*",
     "@axon/core": "workspace:*",
     "@axon/db": "workspace:*",

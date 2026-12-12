@@ -4,6 +4,7 @@ import { getPrismaClient } from '@axon/db'
 import {
   ConversationService,
   CustomerService,
+  KnowledgeService,
   OrderService,
   PaymentService,
   RefundService,
@@ -51,6 +52,7 @@ export async function runService(): Promise<void> {
       payments: new PaymentService(serviceContext),
       refunds: new RefundService(serviceContext),
       conversations: new ConversationService(serviceContext),
+      knowledge: new KnowledgeService(serviceContext),
     },
   })
 

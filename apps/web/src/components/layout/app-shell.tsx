@@ -22,7 +22,6 @@ import { TrazoIcon } from '@/components/marketing/trazo-icon'
 import styles from '@/components/portal/workspace.module.css'
 import { Badge } from '@/components/ui/badge'
 import { Choice } from '@/components/ui/choice'
-import { Separator } from '@/components/ui/separator'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   Sheet,
@@ -38,6 +37,7 @@ const NAVIGATION = [
   { href: '/conversations', label: 'Conversations', icon: MessagesSquare },
   { href: '/runs', label: 'Run explorer', icon: Activity },
   { href: '/approvals', label: 'Approvals', icon: Inbox },
+  { href: '/knowledge', label: 'Knowledge', icon: BookOpen },
 ] as const
 
 /** One navigation model on desktop and mobile. Radix Sheet manages focus, Escape, and scroll locking. */
@@ -101,14 +101,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Button>
           ))}
         </nav>
-        <Separator className="my-5" />
-        <div className="text-muted-foreground flex items-center gap-3 px-3 py-2 text-xs">
-          <BookOpen size={15} />
-          <span>Knowledge</span>
-          <Badge variant="outline" className="ml-auto text-[9px]">
-            NEXT
-          </Badge>
-        </div>
         <div className="mt-auto pt-8">
           <div className={styles.note}>
             <PixelWave className={styles.notePixels} variant="frame" />

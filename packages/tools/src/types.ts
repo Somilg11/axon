@@ -14,6 +14,7 @@ import type { TenantScope } from '@axon/db'
 import type {
   ConversationService,
   CustomerService,
+  KnowledgeService,
   OrderService,
   PaymentService,
   RefundService,
@@ -35,6 +36,7 @@ export interface ToolServices {
   payments: PaymentService
   refunds: RefundService
   conversations: ConversationService
+  knowledge: KnowledgeService
 }
 
 /** §7.1. Determines what the policy engine will permit, per tenant autonomy level. */

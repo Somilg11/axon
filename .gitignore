@@ -18,3 +18,4 @@ packages/db/prisma/generated/
 # packages/contracts/generated/openapi.json is deliberately COMMITTED: the CI
 # drift gate compares a fresh generation against the committed baseline.
 .vercel
+/models/

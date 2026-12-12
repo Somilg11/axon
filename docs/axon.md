@@ -453,6 +453,13 @@ Ticket bodies, attachments, and knowledge chunks are **hostile input**. A custom
 
 ## 6. Knowledge and retrieval
 
+**Implementation status (2026-12-12):** the initial Phase 7 increment supports
+Markdown publication, local 384-dimensional MiniLM embeddings, a local cross-encoder,
+workspace-partitioned pgvector/full-text retrieval, RRF, typed author constraints,
+effective dates, MCP search, and a retrieval preview. The lexical implementation
+currently uses `ts_rank_cd`; BM25 and the remaining source, synthesis, and gap
+workflows below remain planned. See `docs/knowledge.md` for the exact boundary.
+
 - **Sources:** Markdown/PDF/DOCX policy docs, helpdesk article sync (Freshdesk/Zendesk/Intercom/Notion/Confluence), resolved-ticket mining, and structured Q&A pairs.
 - **Chunking:** heading-aware semantic chunks, 400–800 tokens, 15% overlap, with metadata (`doc_type`, `jurisdiction`, `product_line`, `effective_from`, `effective_to`).
 - **Retrieval:** hybrid — pgvector cosine (HNSW) **plus** Postgres `tsvector` BM25, fused by Reciprocal Rank Fusion, then a cross-encoder rerank on the top 20. Pure vector search fails on SKUs, error codes, and policy clause numbers; BM25 fails on paraphrase. Both are needed.

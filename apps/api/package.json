@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "eval:knowledge": "node --env-file-if-exists=../../.env --import tsx scripts/evaluate-knowledge.ts",
     "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
     "build": "tsup",
     "start": "node dist/index.js",
@@ -13,6 +14,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@axon/knowledge": "workspace:*",
     "@axon/auth": "workspace:*",
     "@axon/contracts": "workspace:*",
     "@axon/core": "workspace:*",

@@ -39,6 +39,7 @@ export type ObjectType =
   | 'order'
   | 'payment'
   | 'refund'
+  | 'knowledge'
 
 /** The object being acted on, reduced to what authorization needs. */
 export interface ResourceRef {

@@ -15,6 +15,7 @@
     "check:registry": "tsx scripts/check-registry.ts"
   },
   "dependencies": {
+    "@axon/contracts": "workspace:*",
     "@axon/core": "workspace:*",
     "@axon/db": "workspace:*",
     "@axon/domain": "workspace:*",

@@ -3,7 +3,7 @@
 Companion to `docs/axon.md`. That document is the _what_; this is the _order of operations_.
 Every phase ends in something demonstrable, tested, and merged. No phase depends on a later phase.
 
-**Last updated:** 2026-09-01
+**Last updated:** 2026-12-12
 **Source spec:** `docs/axon.md` (§22 roadmap expanded into executable phases)
 
 ---
@@ -407,6 +407,9 @@ accuracy is not claimed; the final acceptance item remains open.
 
 **Goal:** grounded policy retrieval with citations and machine-enforceable constraints.
 **Estimate:** 1 week. Parallelisable with P6.
+**Status:** in progress. Markdown ingestion, local embedding/reranking, workspace-local
+indexes, typed constraints, MCP search, and retrieval preview are implemented.
+This is the first Phase 7 increment, not completion of the phase.
 
 ### Build
 
@@ -421,10 +424,30 @@ accuracy is not claimed; the final acceptance item remains open.
 
 ### Exit criteria
 
-- [ ] Retrieval eval: SKU/error-code queries and paraphrase queries both retrieve correctly (proves the hybrid)
-- [ ] Constraints extracted into `kb_constraints`, readable by the policy engine without an LLM
-- [ ] Effective-dating test: an order dated before a policy change retrieves the _old_ policy
-- [ ] `grounded: false` returned honestly on an unanswerable question
+- [x] Retrieval eval: SKU/error-code queries and paraphrase queries both retrieve correctly. The six-case live local-model report is `evals/knowledge-report.json`; it is a small regression corpus, not production quality acceptance.
+- [x] Explicit typed author declarations are extracted into `kb_constraints`, readable without an LLM. Arbitrary prose never becomes policy authority.
+- [x] Effective-dating test: an order dated before a policy change retrieves the old policy; the exclusive end boundary retrieves its replacement.
+- [x] `grounded: false` returned on an unanswerable question in the controlled tests and the live six-case corpus.
+
+### Implementation and remaining scope
+
+`@axon/knowledge` owns redacted heading-aware chunking, explicit constraint parsing,
+vector validation, RRF, local ONNX adapters, and conservative sentence provenance checks.
+`KnowledgeService` owns audited immutable source publication and database retrieval.
+Both HTTP preview and the statically granted `search_knowledge` MCP tool use that service.
+Each workspace gets a separate Postgres partition with its own HNSW and GIN indexes;
+the parent enforces organization RLS, and the application role has no direct partition grants.
+All retrieval paths filter publication status, workspace, model fingerprint,
+jurisdiction, product line, and the half-open policy validity interval.
+
+The lexical branch currently uses `ts_rank_cd`, not BM25. Chunk limits conservatively
+count UTF-8 bytes rather than model tokens. These are explicit gaps against the build
+specification. PDF/DOCX import, source connectors, resolved-ticket mining, Q&A import,
+gap clustering, policy supersession and conflict handling, and a trace-integrated
+knowledge synthesis/grounding step remain. The relevance threshold is provisional;
+broader retrieval and answer-quality evaluation is still required. No autonomous
+write capability or Phase 8 workflow was added. See `docs/knowledge.md` for setup,
+API contracts, validation commands, and the remaining acceptance boundary.
 
 ---
 

@@ -1,0 +1,70 @@
+{
+  "documents": [
+    {
+      "sourceRef": "refund-v1",
+      "title": "Refund policy, January 2026",
+      "content": "# Refund policy\nCustomers can return a delivered product and request a refund within 30 days of delivery. The maximum automatic refund is INR 5000.\n```axon-constraints\n{\"refund_window_days\":30,\"max_auto_refund_inr\":5000}\n```",
+      "effectiveFrom": "2026-01-01T00:00:00.000Z",
+      "effectiveTo": "2026-03-01T00:00:00.000Z"
+    },
+    {
+      "sourceRef": "refund-v2",
+      "title": "Refund policy, March 2026",
+      "content": "# Refund policy\nCustomers can return a delivered product and request a refund within 14 days of delivery. The maximum automatic refund is INR 3000.\n```axon-constraints\n{\"refund_window_days\":14,\"max_auto_refund_inr\":3000}\n```",
+      "effectiveFrom": "2026-03-01T00:00:00.000Z",
+      "effectiveTo": null
+    },
+    {
+      "sourceRef": "webhook-recovery",
+      "title": "Payment webhook recovery",
+      "content": "# ERR_504 recovery\nIf payment is captured but the order still shows PAYMENT_FAILED, ERR_504 indicates a webhook delivery timeout. Retry the payment webhook. Do not issue a refund for this timeout.",
+      "effectiveFrom": "2026-01-01T00:00:00.000Z",
+      "effectiveTo": null
+    },
+    {
+      "sourceRef": "sku-cable",
+      "title": "AX-1000 replacement cable",
+      "content": "# AX-1000\nThe replacement charging cable for SKU AX-1000 is USB-C. Provide a USB-C cable when a customer asks for a replacement cable for AX-1000.",
+      "effectiveFrom": "2026-01-01T00:00:00.000Z",
+      "effectiveTo": null
+    }
+  ],
+  "queries": [
+    {
+      "id": "paraphrase",
+      "query": "How long do I have to get my money back after delivery?",
+      "asOf": "2026-02-01T00:00:00.000Z",
+      "expected": "refund-v1"
+    },
+    {
+      "id": "sku",
+      "query": "Which replacement charging cable fits AX-1000?",
+      "asOf": "2026-02-01T00:00:00.000Z",
+      "expected": "sku-cable"
+    },
+    {
+      "id": "error-code",
+      "query": "How do I fix ERR_504 after payment was captured?",
+      "asOf": "2026-02-01T00:00:00.000Z",
+      "expected": "webhook-recovery"
+    },
+    {
+      "id": "old-policy",
+      "query": "What is the refund window?",
+      "asOf": "2026-02-28T23:59:59.000Z",
+      "expected": "refund-v1"
+    },
+    {
+      "id": "new-policy",
+      "query": "What is the refund window?",
+      "asOf": "2026-03-01T00:00:00.000Z",
+      "expected": "refund-v2"
+    },
+    {
+      "id": "unanswerable",
+      "query": "Will it rain in Paris tomorrow?",
+      "asOf": "2026-02-01T00:00:00.000Z",
+      "expected": null
+    }
+  ]
+}

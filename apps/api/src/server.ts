@@ -19,6 +19,8 @@ import Fastify from 'fastify'
 import type { Redis } from 'ioredis'
 import type { PrismaClient } from '@axon/db'
 import type { ModelPort } from '@axon/agents'
+import type { KnowledgeModels } from '@axon/knowledge'
+import { KnowledgeService } from '@axon/services'
 import { buildOpenApiDocument } from '@axon/contracts'
 import type { Logger } from '@axon/telemetry'
 import { systemClock, type Clock } from '@axon/core'
@@ -48,6 +50,7 @@ import {
 export interface AxonServices {
   /** Test edge: production always uses @axon/llm. */
   agentModel?: ModelPort
+  knowledgeModels?: KnowledgeModels
   env: ApiEnv
   prisma: PrismaClient
   redis: Redis
@@ -73,6 +76,7 @@ export interface AxonServiceRegistry {
   payments: PaymentService
   refunds: RefundService
   conversations: ConversationService
+  knowledge: KnowledgeService
   /** Identity services use the UNSCOPED client — see their docblocks. */
   sessions: SessionService
   auth: AuthService
@@ -119,6 +123,7 @@ export async function buildServer(services: AxonServices, logger: Logger) {
       payments: new PaymentService(serviceContext),
       refunds: new RefundService(serviceContext),
       conversations: new ConversationService(serviceContext),
+      knowledge: new KnowledgeService(serviceContext, services.knowledgeModels),
       sessions,
       auth: new AuthService(services.prisma, sessions, clock),
       organizations: new OrganizationService(services.prisma, masterKey, clock),

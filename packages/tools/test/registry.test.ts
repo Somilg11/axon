@@ -75,8 +75,9 @@ describe('tool authorization matrix', () => {
       'add_internal_note',
       'create_escalation',
     ],
-    knowledge_agent: ['get_ticket', 'create_escalation'],
+    knowledge_agent: ['get_ticket', 'create_escalation', 'search_knowledge'],
     resolution_agent: [
+      'search_knowledge',
       'get_customer',
       'get_order',
       'get_payment',
@@ -107,6 +108,7 @@ describe('tool authorization matrix', () => {
     // Reads only, by design: a verifier that can write is not an independent
     // check on the thing it verifies (§4.2).
     verification_agent: [
+      'search_knowledge',
       'get_customer',
       'get_order',
       'get_payment',

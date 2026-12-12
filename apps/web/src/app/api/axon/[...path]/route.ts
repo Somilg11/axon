@@ -10,7 +10,7 @@ async function proxy(request: NextRequest, context: Context) {
     return new NextResponse('Invalid origin', { status: 403 })
   const path = (await context.params).path.map(encodeURIComponent).join('/')
   const allowed =
-    /^(auth\/(me|mfa)|workspaces|dashboard|agent-capabilities|tickets|runs(?:\/run_[0-9A-HJKMNP-TV-Z]{26}(?:\/events)?)?|conversations\/cnv_[0-9A-HJKMNP-TV-Z]{26}(?:\/unmask)?)$/
+    /^(auth\/(me|mfa)|workspaces|dashboard|agent-capabilities|tickets|knowledge(?:\/search)?|runs(?:\/run_[0-9A-HJKMNP-TV-Z]{26}(?:\/events)?)?|conversations\/cnv_[0-9A-HJKMNP-TV-Z]{26}(?:\/unmask)?)$/
   if (!allowed.test(path)) return new NextResponse(null, { status: 404 })
   const token = (await cookies()).get('axon_session')?.value
   if (!token) return NextResponse.json({ detail: 'Sign in to your workspace.' }, { status: 401 })
@@ -18,7 +18,7 @@ async function proxy(request: NextRequest, context: Context) {
     authorization: `Bearer ${token}`,
     accept: request.headers.get('accept') ?? 'application/json',
   })
-  for (const name of ['x-axon-workspace', 'last-event-id', 'content-type']) {
+  for (const name of ['x-axon-workspace', 'last-event-id', 'content-type', 'idempotency-key']) {
     const value = request.headers.get(name)
     if (value) headers.set(name, value)
   }

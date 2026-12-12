@@ -13,5 +13,5 @@ export default defineConfig({
   // binary through `require`, and esbuild tries to resolve EVERY platform's
   // file at build time — failing on the ones not installed for this host.
   // Keeping them external is the correct treatment, not a workaround.
-  external: ['@node-rs/argon2', '@prisma/client', '.prisma/client'],
+  external: ['@node-rs/argon2', '@prisma/client', '.prisma/client', '@huggingface/transformers'],
 })

@@ -19,3 +19,4 @@ allowBuilds:
   prisma: true
   esbuild: true
   protobufjs: true
+  onnxruntime-node: true

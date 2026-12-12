@@ -276,23 +276,23 @@ reproduces it, and that test stays in the regression set forever.
 Phased plan in [`docs/phases.md`](./docs/phases.md). Specification in
 [`docs/axon.md`](./docs/axon.md).
 
-| Phase |                                    |                                      |
-| ----- | ---------------------------------- | ------------------------------------ |
-| **0** | Foundation                         | ✅ complete                          |
-| 1     | Deterministic support core (no AI) | next                                 |
-| 2     | Tenancy, RBAC, audit               |                                      |
-| 3     | MCP gateway                        |                                      |
-| 4     | Dashboard + resolution trace UI    | implemented; schema review pending   |
-| 5     | Triage agent                       | implemented; live evaluation pending |
-| 6     | Investigation agent                | implemented; live evaluation pending |
-| 7     | Knowledge agent                    |                                      |
-| 8     | Resolution + policy + verification |                                      |
-| 9     | Orchestrator hardening             |                                      |
-| 10    | Channel integration                |                                      |
-| 11    | QA, evals, feedback loop           |                                      |
-| 12    | Super-admin portal                 |                                      |
-| 13    | Commercial + compliance            |                                      |
-| 14    | Scale                              |                                      |
+| Phase |                                    |                                                 |
+| ----- | ---------------------------------- | ----------------------------------------------- |
+| **0** | Foundation                         | ✅ complete                                     |
+| 1     | Deterministic support core (no AI) | complete                                        |
+| 2     | Tenancy, RBAC, audit               | complete                                        |
+| 3     | MCP gateway                        | complete                                        |
+| 4     | Dashboard + resolution trace UI    | implemented; schema review pending              |
+| 5     | Triage agent                       | implemented; live evaluation pending            |
+| 6     | Investigation agent                | implemented; live evaluation pending            |
+| 7     | Knowledge agent                    | in progress; Markdown retrieval shipped locally |
+| 8     | Resolution + policy + verification |                                                 |
+| 9     | Orchestrator hardening             |                                                 |
+| 10    | Channel integration                |                                                 |
+| 11    | QA, evals, feedback loop           |                                                 |
+| 12    | Super-admin portal                 |                                                 |
+| 13    | Commercial + compliance            |                                                 |
+| 14    | Scale                              |                                                 |
 
 **Shipped in Phase 3:** the MCP gateway — the only path from an agent to the
 world · 14 declarative tools, each with strict schemas, live-state constraints,
