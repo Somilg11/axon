@@ -17,6 +17,12 @@ import {
   validateVectors,
   type KnowledgeModels,
 } from '@axon/knowledge'
+import {
+  assertCompatible,
+  knowledgeDocument,
+  serializeKnowledgeDocument,
+  transitionKnowledge,
+} from './knowledge-lifecycle.js'
 import { requireWorkspace, type ActorRef, type ServiceContext } from './context.js'
 
 type Candidate = {
@@ -91,7 +97,7 @@ export class KnowledgeService {
           sourceRef: data.sourceRef,
           content: data.content,
           checksum,
-          status: 'PUBLISHED',
+          status: 'DRAFT',
           metadata: data.metadata,
           effectiveFrom: new Date(data.effectiveFrom),
           effectiveTo: data.effectiveTo ? new Date(data.effectiveTo) : null,
@@ -138,36 +144,34 @@ export class KnowledgeService {
       where: tenantWhere(scope),
       orderBy: { createdAt: 'desc' },
       take: 100,
-      include: { _count: { select: { chunks: true } } },
+      include: { _count: { select: { chunks: true } }, constraints: true },
     })
-    return {
-      data: rows.map((row) => ({
-        id: row.id,
-        title: row.title,
-        sourceRef: row.sourceRef,
-        effectiveFrom: row.effectiveFrom?.toISOString() ?? null,
-        effectiveTo: row.effectiveTo?.toISOString() ?? null,
-        status: row.status,
-        chunkCount: row._count.chunks,
-      })),
-    }
+    return { data: rows.map(serializeKnowledgeDocument) }
   }
 
-  private async document(scope: TenantScope, id: string) {
-    const row = await this.context.prisma.knowledgeDocument.findFirst({
+  private document(scope: TenantScope, id: string) {
+    return knowledgeDocument(this.context.prisma, scope, id)
+  }
+
+  /** Review exposes the immutable redacted source alongside its extracted rules. */
+  async review(scope: TenantScope, id: string) {
+    requireWorkspace(scope)
+    const document = await this.document(scope, id)
+    const source = await this.context.prisma.knowledgeDocument.findFirst({
       where: { ...tenantWhere(scope), id },
-      include: { _count: { select: { chunks: true } } },
     })
-    if (!row) throw new NotFoundError('KnowledgeDocument', id)
-    return {
-      id: row.id,
-      title: row.title,
-      sourceRef: row.sourceRef,
-      effectiveFrom: row.effectiveFrom?.toISOString() ?? null,
-      effectiveTo: row.effectiveTo?.toISOString() ?? null,
-      status: row.status,
-      chunkCount: row._count.chunks,
-    }
+    if (!source) throw new NotFoundError('KnowledgeDocument', id)
+    return { ...document, content: source.content }
+  }
+
+  /** Status changes are reviewed, tenant-scoped, and audited separately from ingestion. */
+  transition(
+    scope: TenantScope,
+    id: string,
+    input: v1.knowledge.TransitionDocument,
+    actor: ActorRef,
+  ) {
+    return transitionKnowledge(this.context, scope, id, input, actor)
   }
 
   async embedQuery(input: v1.knowledge.SearchKnowledge) {
@@ -282,6 +286,7 @@ export class KnowledgeService {
       },
     })
     if (!doc) throw new NotFoundError('Effective knowledge document', documentId)
+    await assertCompatible(this.context.prisma, scope, documentId)
     const values = await this.context.prisma.knowledgeConstraint.findMany({
       where: { ...tenantWhere(scope), documentId },
     })

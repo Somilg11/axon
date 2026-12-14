@@ -3,7 +3,7 @@
 Companion to `docs/axon.md`. That document is the _what_; this is the _order of operations_.
 Every phase ends in something demonstrable, tested, and merged. No phase depends on a later phase.
 
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-15
 **Source spec:** `docs/axon.md` (§22 roadmap expanded into executable phases)
 
 ---
@@ -408,8 +408,9 @@ accuracy is not claimed; the final acceptance item remains open.
 **Goal:** grounded policy retrieval with citations and machine-enforceable constraints.
 **Estimate:** 1 week. Parallelisable with P6.
 **Status:** in progress. Markdown ingestion, local embedding/reranking, workspace-local
-indexes, typed constraints, MCP search, and retrieval preview are implemented.
-This is the first Phase 7 increment, not completion of the phase.
+indexes, typed constraints, MCP search, retrieval preview, reviewed publication,
+policy supersession/archive controls, conflict rejection, and L0 extractive
+knowledge traces are implemented. Phase 7 remains incomplete.
 
 ### Build
 
@@ -443,8 +444,11 @@ jurisdiction, product line, and the half-open policy validity interval.
 The lexical branch currently uses `ts_rank_cd`, not BM25. Chunk limits conservatively
 count UTF-8 bytes rather than model tokens. These are explicit gaps against the build
 specification. PDF/DOCX import, source connectors, resolved-ticket mining, Q&A import,
-gap clustering, policy supersession and conflict handling, and a trace-integrated
-knowledge synthesis/grounding step remain. The relevance threshold is provisional;
+gap clustering, and abstractive knowledge synthesis with generated-answer grounding
+evaluation remain. Publication now requires an explicit draft transition, supersession
+closes a matching predecessor atomically, and overlapping conflicting constraints are
+rejected. Knowledge runs persist cited verbatim excerpts and grounding failures in
+the trace, escalating insufficient evidence for human review. The relevance threshold is provisional;
 broader retrieval and answer-quality evaluation is still required. No autonomous
 write capability or Phase 8 workflow was added. See `docs/knowledge.md` for setup,
 API contracts, validation commands, and the remaining acceptance boundary.

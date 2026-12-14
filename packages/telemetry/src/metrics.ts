@@ -27,6 +27,12 @@ export const runsTotal = new Counter({
   registers: [registry],
 })
 
+export const groundingFailuresTotal = new Counter({
+  name: 'axon_grounding_failures_total',
+  help: 'Knowledge drafts withheld because cited evidence could not support them',
+  registers: [registry],
+})
+
 export const runDuration = new Histogram({
   name: 'axon_run_duration_seconds',
   help: 'End-to-end run duration',

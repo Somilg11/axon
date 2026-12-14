@@ -7,6 +7,7 @@ import type { v1 } from '@axon/contracts'
 import { useData, type Page } from './data'
 import { useSession } from './session'
 import { Trace } from './trace'
+import { KnowledgeRunForm } from './knowledge-run-form'
 import { Button } from '@/components/ui/button'
 import { Choice } from '@/components/ui/choice'
 import { PromptDialog } from '@/components/ui/prompt-dialog'
@@ -116,6 +117,14 @@ export function Conversation({ id }: { id: string }) {
           <AlertDescription role="alert">{actionError}</AlertDescription>
         </Alert>
       )}
+      <KnowledgeRunForm
+        key={`${workspaceId}:${id}`}
+        conversationId={id}
+        onStarted={(runId) => {
+          setSelected(runId)
+          reload()
+        }}
+      />
       <Tabs defaultValue="conversation" className="w-full">
         <TabsList className="mb-4 grid w-full grid-cols-3 xl:hidden">
           <TabsTrigger value="conversation">Conversation</TabsTrigger>

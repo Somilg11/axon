@@ -50,7 +50,15 @@ export const knowledgeDocument = z.object({
   effectiveTo: z.string().datetime().nullable(),
   status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']),
   chunkCount: z.number().int(),
+  constraints: policyConstraints,
+  metadata: metadata.partial(),
 })
+
+/** Publishing is an explicit review action; supersession closes only the named predecessor. */
+export const transitionDocument = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('publish'), supersedesId: z.string().min(1).optional() }).strict(),
+  z.object({ action: z.literal('archive') }).strict(),
+])
 
 export const knowledgeHit = z.object({
   id: z.string(),
@@ -75,3 +83,4 @@ export type KnowledgeHit = z.infer<typeof knowledgeHit>
 export type PolicyConstraints = z.infer<typeof policyConstraints>
 export type KnowledgeDocument = z.infer<typeof knowledgeDocument>
 export type KnowledgeSearchResult = z.infer<typeof knowledgeSearchResult>
+export type TransitionDocument = z.infer<typeof transitionDocument>

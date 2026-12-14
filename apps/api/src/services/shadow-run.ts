@@ -1,3 +1,4 @@
+import { runKnowledge } from './knowledge-run.js'
 import { runShadow, type ModelPort } from '@axon/agents'
 import { ConfigurationError, ForbiddenError, redact } from '@axon/core'
 import { assertAuthorized, type Principal } from '@axon/auth'
@@ -71,6 +72,20 @@ export class ShadowRunCoordinator {
     assertAuthorized({ principal, action: 'read', resource })
     assertAuthorized({ principal, action: 'execute', resource: { ...resource, type: 'run' } })
     const boundScope = { ...scope, workspaceId: conversation.workspaceId }
+    if (run.mode === 'knowledge') {
+      assertAuthorized({
+        principal,
+        action: 'read',
+        resource: {
+          type: 'knowledge',
+          id: conversation.workspaceId,
+          organizationId: scope.organizationId,
+          workspaceId: conversation.workspaceId,
+        },
+      })
+      await runKnowledge(this.app, boundScope, id, this.runs, this.gateway)
+      return
+    }
     if (run.mode === 'demo') {
       // Synthetic reference events are labelled at both run and row level. No business API is called.
       for (const [kind, output] of [

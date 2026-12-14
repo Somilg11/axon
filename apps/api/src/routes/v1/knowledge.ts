@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { v1 } from '@axon/contracts'
 import { withTenant } from '@axon/db'
@@ -38,6 +39,32 @@ export const knowledgeRoutes: FastifyPluginAsync = async (app) => {
       )
       return reply.status(201).send(document)
     },
+  )
+  app.post(
+    '/knowledge/:id/transitions',
+    { config: { permission: 'knowledge:write', idempotent: true } },
+    scoped(async (request) => {
+      authorize(request, 'write')
+      const { id } = z.object({ id: z.string().min(1) }).parse(request.params)
+      return service.transition(
+        request.tenant,
+        id,
+        parseBody(v1.knowledge.transitionDocument, request),
+        {
+          type: request.auth.actorType,
+          id: request.auth.actorId,
+        },
+      )
+    }),
+  )
+  app.get(
+    '/knowledge/:id',
+    { config: { permission: 'knowledge:read' } },
+    scoped(async (request) => {
+      authorize(request, 'read')
+      const { id } = z.object({ id: z.string().min(1) }).parse(request.params)
+      return service.review(request.tenant, id)
+    }),
   )
   app.post('/knowledge/search', { config: { permission: 'knowledge:read' } }, async (request) => {
     authorize(request, 'read')

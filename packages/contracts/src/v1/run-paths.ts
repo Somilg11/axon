@@ -110,10 +110,10 @@ export function registerRunPaths(registry: OpenAPIRegistry) {
     method: 'post',
     path: '/runs',
     tags: ['Runs'],
-    summary: 'Start a shadow triage, investigation, or synthetic demo',
+    summary: 'Start a shadow triage, investigation, extractive knowledge trace, or synthetic demo',
     security,
     description:
-      'Runs at L0 only. The demo uses labelled synthetic events. Live modes require a configured provider. This stage uses an in-process worker; crash recovery arrives in Phase 9.',
+      'Runs at L0 only. The demo uses labelled synthetic events. Triage and investigation require a configured provider. Knowledge requires an explicit knowledge search object with operator-supplied policy context; it uses local retrieval models and complete verbatim excerpts, without an LLM call. Other modes reject knowledge input. This stage uses an in-process worker; crash recovery arrives in Phase 9.',
     request: { body: { content: json(runs.createRun) } },
     responses: { ...errors, 202: { description: 'Accepted', content: json(runs.run) } },
   })

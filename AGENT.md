@@ -21,7 +21,9 @@ RBAC / audit, MCP gateway). Phase 4 UI and trace persistence are implemented;
 external schema review remains open. Phases 5 and 6 are implemented in L0 shadow
 mode, with live model acceptance pending provider configuration. Phase 7 is in
 progress: Markdown ingestion, workspace-local hybrid retrieval, typed policy
-constraints, MCP search, and the retrieval preview are implemented. Remaining
+constraints, MCP search, draft review and publication, atomic policy supersession,
+archive controls, conflicting-constraint rejection, retrieval preview, and L0
+extractive knowledge traces are implemented. Remaining
 Phase 7 work and validation limits are recorded in `docs/knowledge.md` and
 `docs/phases.md`. Phase 8 has not started.
 

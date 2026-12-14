@@ -371,6 +371,13 @@ an LLM provider is configured in `.env`. Missing keys produce an honest blocked
 report in `evals/triage-report.json`. Controlled-response tests do not establish
 live model accuracy. Phase 5 and Phase 6 live acceptance gates remain open.
 
+Knowledge ingestion creates a draft. Open **Review source** and publish it explicitly
+before retrieval can use it. Source versions support audited archive and atomic
+supersession, with overlapping conflicting constraints rejected. A conversation's
+**Knowledge evidence trace** prepares cited verbatim excerpts using explicit policy
+context, without an LLM key. Unsupported evidence escalates for human review. See
+[Phase 7 knowledge](docs/knowledge.md) for API contracts and remaining work.
+
 Run workers are currently in-process. Durable recovery and interrupted-run
 watchdogs remain Phase 9 work. Development and production web output use
 separate directories so a build does not overwrite a running dev server.

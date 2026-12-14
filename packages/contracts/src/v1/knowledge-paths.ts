@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { problemDetails } from '../common/primitives.js'
 import {
   ingestDocument,
+  transitionDocument,
   searchKnowledge,
   knowledgeDocument,
   knowledgeSearchResult,
@@ -10,7 +11,7 @@ import {
 
 const json = (schema: z.ZodTypeAny) => ({ 'application/json': { schema } })
 const errors = Object.fromEntries(
-  [400, 401, 403, 409, 429, 500, 503].map((code) => [
+  [400, 401, 403, 404, 409, 429, 500, 503].map((code) => [
     code,
     {
       description: `Request failed (${code})`,
@@ -43,14 +44,47 @@ export function registerKnowledgePaths(registry: OpenAPIRegistry) {
     path: '/knowledge',
     tags: ['Knowledge'],
     security,
-    summary: 'Publish and index an immutable Markdown source version',
+    summary: 'Index an immutable Markdown draft for review',
     description:
-      'Requires knowledge:write and Idempotency-Key. Models run locally. Explicit axon-constraints JSON is extracted once, not inferred from prose. Use a new sourceRef for each version.',
+      'Requires knowledge:write and Idempotency-Key. Models run locally. Explicit axon-constraints JSON is extracted once, not inferred from prose. Use a new sourceRef for each version. Drafts are excluded from retrieval until explicitly published.',
     request: {
       headers: headers.extend({ 'idempotency-key': z.string().min(1) }),
       body: { content: json(ingestDocument) },
     },
     responses: { ...errors, 201: { description: 'Indexed', content: json(knowledgeDocument) } },
+  })
+  registry.registerPath({
+    method: 'post',
+    path: '/knowledge/{id}/transitions',
+    tags: ['Knowledge'],
+    security,
+    summary: 'Publish a reviewed draft or archive a source version',
+    description:
+      'Requires knowledge:write and Idempotency-Key. Publication rejects overlapping conflicting constraints. supersedesId atomically closes a matching predecessor at the new start date; historical retrieval remains available.',
+    request: {
+      params: z.object({ id: z.string().min(1) }),
+      headers: headers.extend({ 'idempotency-key': z.string().min(1) }),
+      body: { content: json(transitionDocument) },
+    },
+    responses: {
+      ...errors,
+      200: { description: 'Transitioned', content: json(knowledgeDocument) },
+    },
+  })
+  registry.registerPath({
+    method: 'get',
+    path: '/knowledge/{id}',
+    tags: ['Knowledge'],
+    security,
+    summary: 'Review a source version and its extracted constraints',
+    request: { headers, params: z.object({ id: z.string().min(1) }) },
+    responses: {
+      ...errors,
+      200: {
+        description: 'Source for review',
+        content: json(knowledgeDocument.extend({ content: z.string() })),
+      },
+    },
   })
   registry.registerPath({
     method: 'post',

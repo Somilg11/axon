@@ -32,6 +32,13 @@ try {
       },
     })
     if (response.statusCode !== 201) throw new Error(`Ingestion failed: ${response.body}`)
+    const published = await harness.app.inject({
+      method: 'POST',
+      url: `/v1/knowledge/${response.json().id}/transitions`,
+      headers: { ...harness.headers, 'idempotency-key': idempotencyKey() },
+      payload: { action: 'publish' },
+    })
+    if (published.statusCode !== 200) throw new Error(`Publication failed: ${published.body}`)
   }
   for (const item of cases.queries) {
     const response = await harness.app.inject({

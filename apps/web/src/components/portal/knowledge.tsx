@@ -70,7 +70,9 @@ function KnowledgeWorkspace() {
           metadata: { docType: 'policy', jurisdiction, productLine },
         }),
       })
-      setNotice(`${doc.title} published with ${doc.chunkCount} searchable passages.`)
+      setNotice(
+        `${doc.title} saved as a draft with ${doc.chunkCount} passages. Review its rules before publication.`,
+      )
       documents.reload()
     } catch (error) {
       setPublishError(error instanceof Error ? error.message : 'Publication failed.')
@@ -113,7 +115,7 @@ function KnowledgeWorkspace() {
         <p className="text-muted-foreground text-xs">{workspaceName} / knowledge</p>
         <h1 className="mt-2 text-2xl font-semibold">Knowledge and policy</h1>
         <p className="text-muted-foreground mt-2 text-sm">
-          Publish a source version, then check which passages apply on an order date.
+          Review and publish a source version, then check which passages apply on an order date.
         </p>
       </header>
       <div className="grid max-w-xl gap-4 sm:grid-cols-2">
@@ -146,7 +148,7 @@ function KnowledgeWorkspace() {
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Publish a Markdown policy</CardTitle>
+            <CardTitle>Add a Markdown policy draft</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={(event) => void publish(event)} className="space-y-4">
@@ -225,7 +227,7 @@ function KnowledgeWorkspace() {
                 disabled={publishing || !jurisdiction.trim() || !productLine.trim()}
                 type="submit"
               >
-                {publishing ? 'Publishing…' : 'Publish version'}
+                {publishing ? 'Indexing…' : 'Save draft'}
               </Button>
             </form>
           </CardContent>
@@ -296,6 +298,10 @@ function KnowledgeWorkspace() {
             </CardContent>
           </Card>
           <KnowledgeSources
+            onChange={() => {
+              documents.reload()
+              invalidatePreview()
+            }}
             documents={documents.data?.data}
             loading={!documents.data && !documents.error}
           />

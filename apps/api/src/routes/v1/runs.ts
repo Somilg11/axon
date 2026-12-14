@@ -37,7 +37,7 @@ export const runRoutes: FastifyPluginAsync = async (app) => {
   app.get('/agent-capabilities', { config: { permission: 'run:read' } }, async () => ({
     configured: coordinator.configured(),
     autonomyLevel: 0,
-    modes: ['demo', 'triage', 'investigation'],
+    modes: ['demo', 'triage', 'investigation', 'knowledge'],
   }))
   app.get(
     '/workspaces',
@@ -102,7 +102,7 @@ export const runRoutes: FastifyPluginAsync = async (app) => {
   )
   app.post('/runs', { config: { permission: 'run:execute' } }, async (request, reply) => {
     const input = parseBody(v1.runs.createRun, request)
-    if (input.mode !== 'demo' && !coordinator.configured())
+    if (!['demo', 'knowledge'].includes(input.mode) && !coordinator.configured())
       throw new ConfigurationError(
         'Configure an LLM provider in .env before running agents. Demo traces work without a provider.',
       )
@@ -119,10 +119,31 @@ export const runRoutes: FastifyPluginAsync = async (app) => {
       }
       request.authorizeResource('read', { ...resource, type: 'conversation' })
       request.authorizeResource('execute', { ...resource, type: 'run' })
-      return runs.create(request.tenant, input.conversationId, input.mode, {
+      if (input.mode === 'knowledge')
+        request.authorizeResource('read', {
+          type: 'knowledge',
+          id: conversation.workspaceId,
+          organizationId: request.tenant.organizationId,
+          workspaceId: conversation.workspaceId,
+        })
+      const created = await runs.create(request.tenant, input.conversationId, input.mode, {
         actor: { type: request.auth.actorType, id: request.auth.actorId },
         requestId: request.requestId,
       })
+      if (input.knowledge) {
+        const step = await runs.startStep(
+          request.tenant,
+          created.id,
+          'KNOWLEDGE_REQUEST',
+          input.knowledge,
+        )
+        await runs.finishStep(request.tenant, step.id, {
+          accepted: true,
+          metadataSource: 'operator',
+          autonomyLevel: 0,
+        })
+      }
+      return created
     })
     // The create transaction has committed before the worker can see its run.
     coordinator.launch(

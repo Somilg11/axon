@@ -55,9 +55,26 @@ describe.skipIf(!hasDatabase)('knowledge HTTP and database boundaries', () => {
     await b?.close()
   })
   async function publish(h: TestHarness, payload: ReturnType<typeof source>, extraHeaders = {}) {
-    return h.app.inject({
+    const response = await h.app.inject({
       method: 'POST',
       url: '/v1/knowledge',
+      headers: { ...h.headers, 'idempotency-key': idempotencyKey(), ...extraHeaders },
+      payload,
+    })
+    if (response.statusCode !== 201) return response
+    const published = await transition(h, response.json().id, { action: 'publish' }, extraHeaders)
+    expect(published.statusCode, published.body).toBe(200)
+    return response
+  }
+  async function transition(
+    h: TestHarness,
+    id: string,
+    payload: Record<string, string>,
+    extraHeaders = {},
+  ) {
+    return h.app.inject({
+      method: 'POST',
+      url: `/v1/knowledge/${id}/transitions`,
       headers: { ...h.headers, 'idempotency-key': idempotencyKey(), ...extraHeaders },
       payload,
     })
@@ -185,6 +202,58 @@ describe.skipIf(!hasDatabase)('knowledge HTTP and database boundaries', () => {
           db.$executeRaw`SELECT axon_ensure_knowledge_namespace(${a.organizationId}, ${a.workspaceId})`,
       ),
     ).rejects.toThrow()
+  })
+  it('rechecks archived evidence after reranking and refuses legacy conflicting constraints', async () => {
+    const created = await publish(a, {
+      ...source('recheck', 'Refunds apply.\n```axon-constraints\n{"refund_window_days":30}\n```'),
+      metadata: { docType: 'policy', jurisdiction: 'IN', productLine: 'recheck' },
+    })
+    const id = created.json().id as string
+    const scope = { organizationId: a.organizationId, workspaceId: a.workspaceId }
+    const input = {
+      query: 'refund',
+      asOf: '2026-02-01T00:00:00.000Z',
+      jurisdiction: 'IN',
+      productLine: 'recheck',
+      limit: 5,
+    }
+    const service = a.app.axon.services.knowledge
+    const embedded = await service.embedQuery(input)
+    const candidates = await withTenant(a.app.axon.prisma, scope, () =>
+      service.candidates(scope, input, embedded),
+    )
+    const ranked = await service.rank(embedded.query, candidates)
+    expect(ranked).toHaveLength(1)
+    expect((await transition(a, id, { action: 'archive' })).statusCode).toBe(200)
+    const result = await withTenant(a.app.axon.prisma, scope, () =>
+      service.result(scope, input, ranked),
+    )
+    expect(result.hits).toEqual([])
+    await expect(
+      withTenant(a.app.axon.prisma, scope, () => service.constraints(scope, id, input.asOf)),
+    ).rejects.toThrow()
+    // Owner-only fixture mutation represents conflicting authority created before lifecycle checks existed.
+    await a.prisma.knowledgeDocument.update({ where: { id }, data: { status: 'PUBLISHED' } })
+    const conflicting = await a.app.inject({
+      method: 'POST',
+      url: '/v1/knowledge',
+      headers: { ...a.headers, 'idempotency-key': idempotencyKey() },
+      payload: {
+        ...source(
+          'recheck-conflict',
+          'Refunds apply.\n```axon-constraints\n{"refund_window_days":7}\n```',
+        ),
+        metadata: { docType: 'policy', jurisdiction: 'IN', productLine: 'recheck' },
+      },
+    })
+    await a.prisma.knowledgeDocument.update({
+      where: { id: conflicting.json().id },
+      data: { status: 'PUBLISHED' },
+    })
+    await expect(
+      withTenant(a.app.axon.prisma, scope, () => service.constraints(scope, id, input.asOf)),
+    ).rejects.toThrow('conflicting constraints')
+    expect((await search(a, 'refund', { productLine: 'recheck' })).statusCode).toBe(409)
   })
   it('rejects writes from readers, missing workspace, and missing idempotency keys', async () => {
     expect((await publish(a, source('forbidden', 'Policy'), a.as('viewer'))).statusCode).toBe(403)

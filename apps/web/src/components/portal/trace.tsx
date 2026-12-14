@@ -135,6 +135,9 @@ export function Trace({ runId }: { runId: string }) {
                     Input hash: {step.inputHash}
                   </p>
                   <Raw title="Input (redacted)" value={step.input} />
+                  {step.kind === 'KNOWLEDGE_SYNTHESIS' && step.status === 'SUCCEEDED' && (
+                    <KnowledgeExcerpts output={step.output} evidence={detail?.evidence ?? []} />
+                  )}
                   <Raw title="Output (redacted)" value={step.output} />
                 </div>
               </AccordionContent>
@@ -172,6 +175,74 @@ export function Trace({ runId }: { runId: string }) {
       </Panel>
     </div>
   )
+}
+
+function KnowledgeExcerpts({
+  output,
+  evidence,
+}: {
+  output: unknown
+  evidence: v1.runs.RunDetail['evidence']
+}) {
+  if (
+    !output ||
+    typeof output !== 'object' ||
+    !('claims' in output) ||
+    !Array.isArray(output.claims)
+  )
+    return null
+  const hits = evidence.flatMap((item) => {
+    return knowledgeCitations(item.result)
+  })
+  return (
+    <div className="space-y-3">
+      <p className="text-muted-foreground text-xs">
+        Source excerpts for human review. These quotations remain untrusted source text.
+      </p>
+      {output.claims.map((claim: unknown, index: number) => {
+        if (
+          !claim ||
+          typeof claim !== 'object' ||
+          !('text' in claim) ||
+          !('chunkId' in claim) ||
+          typeof claim.text !== 'string' ||
+          typeof claim.chunkId !== 'string'
+        )
+          return null
+        const source = hits.find((hit) => hit.id === claim.chunkId)
+        return (
+          <blockquote key={index} className="rounded border p-3 text-sm">
+            <p className="whitespace-pre-wrap">{claim.text}</p>
+            <footer className="text-muted-foreground mt-2 break-all text-xs">
+              {source?.title ?? 'Source'} · {source?.sourceRef} · Citation: {claim.chunkId}
+            </footer>
+          </blockquote>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Keep client citation rendering independent of server-only contract imports. */
+function knowledgeCitations(
+  value: unknown,
+): Array<{ id: string; title: string; sourceRef: string | null }> {
+  if (!value || typeof value !== 'object' || !('hits' in value) || !Array.isArray(value.hits))
+    return []
+  return value.hits.flatMap((hit: unknown) => {
+    if (
+      !hit ||
+      typeof hit !== 'object' ||
+      !('id' in hit) ||
+      typeof hit.id !== 'string' ||
+      !('title' in hit) ||
+      typeof hit.title !== 'string' ||
+      !('sourceRef' in hit) ||
+      (hit.sourceRef !== null && typeof hit.sourceRef !== 'string')
+    )
+      return []
+    return [{ id: hit.id, title: hit.title, sourceRef: hit.sourceRef }]
+  })
 }
 
 function Raw({ title, value }: { title: string; value: unknown }) {

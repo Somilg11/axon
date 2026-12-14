@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { conversationId } from '../common/primitives.js'
+import { searchKnowledge } from './knowledge.js'
 
 export const category = z.enum([
   'PAYMENT',
@@ -22,9 +23,19 @@ export const runStatus = z.enum(['RUNNING', 'SHADOW_COMPLETE', 'ESCALATED', 'FAI
 export const createRun = z
   .object({
     conversationId,
-    mode: z.enum(['demo', 'triage', 'investigation']),
+    mode: z.enum(['demo', 'triage', 'investigation', 'knowledge']),
+    knowledge: searchKnowledge.optional(),
   })
   .strict()
+  .superRefine((data, ctx) => {
+    if ((data.mode === 'knowledge') !== Boolean(data.knowledge))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['knowledge'],
+        message:
+          'Knowledge mode requires explicit query, policy date, jurisdiction, and product line. Other modes do not accept knowledge input.',
+      })
+  })
 export const runFilters = z.object({
   conversationId: conversationId.optional(),
   status: runStatus.optional(),
@@ -159,7 +170,7 @@ export const run = z.object({
   id: z.string(),
   conversationId: z.string(),
   workspaceId: z.string(),
-  mode: z.enum(['demo', 'triage', 'investigation']),
+  mode: z.enum(['demo', 'triage', 'investigation', 'knowledge']),
   status: runStatus,
   autonomyLevel: z.literal(0),
   category: category.nullable(),
