@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { extractiveDraft } from '../src/draft.js'
 
 describe('extractive knowledge drafts', () => {
+  it('retains a line-wrapped qualifier in the cited sentence', () => {
+    const text = 'A failed delivery is likely\nonly after capture.'
+    expect(extractiveDraft([{ id: 'wrapped', content: '# Example\n\n' + text }]).claims).toEqual([
+      { text, chunkId: 'wrapped' },
+    ])
+  })
   it('keeps complete sentences, negations, and source citations', () => {
     const draft = extractiveDraft([
       { id: 'policy', content: '# Rules\nDo not refund digital goods. Contact support instead.' },

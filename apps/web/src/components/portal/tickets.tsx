@@ -43,6 +43,9 @@ const FILTERS = [
 ] as const
 
 export function Tickets() {
+  const { data: capability } = useData<{
+    fixtures?: { id: string; order: string; payment: string }[]
+  }>('/agent-capabilities')
   const { workspaceId, user } = useSession()
   const [query, setQuery] = useState('')
   const [ready, setReady] = useState(false)
@@ -90,10 +93,10 @@ export function Tickets() {
   const visible = rows.slice(start, start + 30)
   const params = new URLSearchParams(query)
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
+    <div className="workspace-page">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Conversations</h1>
+          <h1 className="text-base font-medium">Conversations</h1>
           <p className="text-muted-foreground mt-1 text-xs">
             Customer issues and the evidence behind them.
           </p>
@@ -107,6 +110,27 @@ export function Tickets() {
           onSubmit={save}
         />
       </div>
+      {Boolean(capability?.fixtures?.length) && (
+        <section aria-label="Local demo" className="mb-6 grid gap-3 sm:grid-cols-2">
+          {capability?.fixtures?.map((item) => (
+            <Link
+              key={item.id}
+              href={`/conversations/${item.id}`}
+              className="border-border bg-card hover:border-primary focus-visible:ring-primary rounded-xl border p-4 focus-visible:ring-2"
+            >
+              <span className="text-muted-foreground text-xs">
+                Local demo · {item.order} / {item.payment}
+              </span>
+              <strong className="mt-2 block text-sm">
+                {item.payment === 'PAY-7004'
+                  ? 'Failed retry · missing delivery'
+                  : 'Captured payment · failed webhook'}{' '}
+                →
+              </strong>
+            </Link>
+          ))}
+        </section>
+      )}
       <div className="mb-4 flex flex-wrap gap-2">
         <Input
           aria-label="Search subjects"
@@ -117,6 +141,7 @@ export function Tickets() {
         />
         {FILTERS.map((filter) => (
           <Choice
+            workspace
             key={filter.key}
             label={filter.label}
             value={params.get(filter.key) ?? ''}

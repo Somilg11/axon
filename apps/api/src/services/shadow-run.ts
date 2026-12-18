@@ -1,3 +1,4 @@
+import { demoAttempt, fixtureModel } from './demo.js'
 import { runKnowledge } from './knowledge-run.js'
 import { runShadow, type ModelPort } from '@axon/agents'
 import { ConfigurationError, ForbiddenError, redact } from '@axon/core'
@@ -72,7 +73,14 @@ export class ShadowRunCoordinator {
     assertAuthorized({ principal, action: 'read', resource })
     assertAuthorized({ principal, action: 'execute', resource: { ...resource, type: 'run' } })
     const boundScope = { ...scope, workspaceId: conversation.workspaceId }
-    if (run.mode === 'knowledge') {
+    const fixture =
+      run.mode === 'investigation' &&
+      (await tx(() => this.runs.detail(boundScope, id))).steps.some(
+        (step) => step.kind === 'KNOWLEDGE_REQUEST',
+      )
+        ? demoAttempt(boundScope, conversation.id)
+        : undefined
+    if (fixture || run.mode === 'knowledge') {
       assertAuthorized({
         principal,
         action: 'read',
@@ -83,8 +91,10 @@ export class ShadowRunCoordinator {
           workspaceId: conversation.workspaceId,
         },
       })
-      await runKnowledge(this.app, boundScope, id, this.runs, this.gateway)
-      return
+      if (!fixture) {
+        await runKnowledge(this.app, boundScope, id, this.runs, this.gateway)
+        return
+      }
     }
     if (run.mode === 'demo') {
       // Synthetic reference events are labelled at both run and row level. No business API is called.
@@ -129,7 +139,7 @@ export class ShadowRunCoordinator {
       )
       return
     }
-    if (!this.configured())
+    if (!fixture && !this.configured())
       throw new ConfigurationError('Configure an LLM provider before running agents.')
     const bootstrap = await tx(async () => {
       const db = currentClient(this.app.axon.prisma)
@@ -153,12 +163,22 @@ export class ShadowRunCoordinator {
         : []
       const orders = customerId
         ? await db.order.findMany({
-            where: { ...tenantWhere(boundScope), customerId },
+            where: {
+              ...tenantWhere(boundScope),
+              customerId,
+              ...(fixture ? { externalRef: fixture.order } : {}),
+            },
             take: 20,
             orderBy: { placedAt: 'desc' },
             select: {
               id: true,
-              payments: { select: { id: true } },
+              payments: {
+                where: {
+                  ...tenantWhere(boundScope),
+                  ...(fixture ? { externalRef: fixture.payment } : {}),
+                },
+                select: { id: true },
+              },
               refunds: { select: { id: true } },
             },
           })
@@ -176,10 +196,15 @@ export class ShadowRunCoordinator {
         },
       }
     })
+    // Finish the investigation once, outside the model failure handler. A retrieval
+    // error must never re-enter agent escalation and launch a second search.
+    let investigation: Parameters<RunService['finish']>[2] | undefined
     await runShadow(
       { mode: run.mode as 'triage' | 'investigation', conversation, ...bootstrap },
       {
-        model: this.model ?? new LlmClient({ timeoutMs: 30_000, attemptsPerModel: 1 }),
+        model: fixture
+          ? fixtureModel
+          : (this.model ?? new LlmClient({ timeoutMs: 30_000, attemptsPerModel: 1 })),
         startStep: async (kind, input, version) =>
           (await tx(() => this.runs.startStep(boundScope, id, kind, input, version))).id,
         finishStep: async (stepId, output, metadata, failed) => {
@@ -205,9 +230,12 @@ export class ShadowRunCoordinator {
           return outcome.result
         },
         finish: async (data) => {
-          await tx(() => this.runs.finish(boundScope, id, data))
+          if (fixture) investigation = data
+          else await tx(() => this.runs.finish(boundScope, id, data))
         },
       },
     )
+    if (investigation)
+      await runKnowledge(this.app, boundScope, id, this.runs, this.gateway, investigation)
   }
 }

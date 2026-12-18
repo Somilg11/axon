@@ -187,6 +187,7 @@ export class KnowledgeService {
     scope: TenantScope,
     input: v1.knowledge.SearchKnowledge,
     embedded: { query: string; embedding: string },
+    documentId?: string,
   ) {
     const workspaceId = requireWorkspace(scope)
     tenantWhere(scope)
@@ -195,6 +196,7 @@ export class KnowledgeService {
     const from = Prisma.sql`FROM kb_chunks c JOIN knowledge_documents d
       ON d.id = c."documentId" AND d."organizationId" = c."organizationId" AND d."workspaceId" = c."workspaceId"
       WHERE c."organizationId" = ${scope.organizationId} AND c."workspaceId" = ${workspaceId}
+      ${documentId ? Prisma.sql`AND d.id = ${documentId}` : Prisma.empty}
       AND c."embeddingModel" = ${this.models.embeddingModel}
       AND c.jurisdiction = ${input.jurisdiction} AND c."productLine" = ${input.productLine}
       AND d.status = 'PUBLISHED' AND d."effectiveFrom" <= ${date}

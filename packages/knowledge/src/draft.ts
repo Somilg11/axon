@@ -4,7 +4,7 @@ import { checkGrounding } from './retrieval.js'
 export function extractiveDraft(chunks: Array<{ id: string; content: string }>) {
   const claims = chunks.slice(0, 5).flatMap((chunk) => {
     const text = chunk.content
-      .split(/(?<=[.!?])\s+|\n+/u)
+      .split(/(?<=[.!?])\s+|\n{2,}|(?<=^#{1,6} .+)\n/mu)
       .map((sentence) => sentence.trim())
       .find(
         (sentence) =>

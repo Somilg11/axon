@@ -185,7 +185,18 @@ describe.skipIf(!hasDatabase)('shadow runs over the public API', () => {
     expect(JSON.stringify(result)).not.toContain('person@example.com')
   })
   it('investigates the actual webhook fixture through the gateway and preserves evidence', async () => {
+    const snapshot = async () =>
+      Promise.all([
+        h.prisma.order.findUniqueOrThrow({ where: { id: orderId } }),
+        h.prisma.payment.findUniqueOrThrow({ where: { id: paymentId } }),
+        h.prisma.webhookDelivery.findMany({ where: { paymentId } }),
+        h.prisma.transaction.findMany({ where: { paymentId } }),
+        h.prisma.message.findMany({ where: { conversationId } }),
+        h.prisma.conversation.findUniqueOrThrow({ where: { id: conversationId } }),
+      ])
+    const before = await snapshot()
     const id = await start('investigation')
+    expect(await snapshot()).toEqual(before)
     const result = (await get(`/runs/${id}`)).json()
     expect(result).toMatchObject({
       status: 'SHADOW_COMPLETE',
@@ -219,6 +230,12 @@ describe.skipIf(!hasDatabase)('shadow runs over the public API', () => {
     expect(result.statusCode).toBe(403)
     expect((await get('/tickets', h.as('finance'))).statusCode).toBe(403)
     expect((await get(`/runs/${demoId}`, h.as('finance'))).statusCode).toBe(403)
+  })
+  it('lists unassigned tickets for organization owners within the selected workspace', async () => {
+    const tickets = (await get('/tickets')).json().data as Array<{ id: string }>
+    expect(tickets.some((row) => row.id === conversationId)).toBe(true)
+    const foreign = await get('/tickets', { ...h.headers, 'x-axon-workspace': other.workspaceId })
+    expect([403, 404]).toContain(foreign.statusCode)
   })
   it('enforces queue boundaries on list, detail, start, and replay', async () => {
     const queueId = newId('ws')

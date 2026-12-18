@@ -46,7 +46,8 @@ export function checkGrounding(
   const normalize = (text: string) => text.replace(/\s+/g, ' ').trim()
   const failures = claims.flatMap((claim, index) => {
     const source = chunks.find((chunk) => chunk.id === claim.chunkId)
-    const sentences = source?.content.split(/(?<=[.!?])\s+|\n+/u).map(normalize) ?? []
+    const sentences =
+      source?.content.split(/(?<=[.!?])\s+|\n{2,}|(?<=^#{1,6} .+)\n/mu).map(normalize) ?? []
     return source && normalize(claim.text) && sentences.includes(normalize(claim.text))
       ? []
       : [index]

@@ -1,3 +1,5 @@
+import { DependencyTimeoutError } from '@axon/core'
+import { policyId } from './demo.js'
 import { v1 } from '@axon/contracts'
 import { extractiveDraft } from '@axon/knowledge'
 import { groundingFailuresTotal, rootLogger } from '@axon/telemetry'
@@ -13,25 +15,32 @@ export async function runKnowledge(
   runId: string,
   runs: RunService,
   gateway: ToolGateway,
+  investigation?: Parameters<RunService['finish']>[2],
 ) {
   const tx = <T>(fn: () => Promise<T>) => withTenant(app.axon.prisma, scope, fn)
   const detail = await tx(() => runs.detail(scope, runId))
   const request = detail.steps.find((step) => step.kind === 'KNOWLEDGE_REQUEST')
   const input = v1.knowledge.searchKnowledge.parse(request?.input)
   const step = await tx(() => runs.startStep(scope, runId, 'KNOWLEDGE_RETRIEVAL', input))
-  const outcome = await gateway.call({
-    tool: 'search_knowledge',
-    args: input,
-    role: 'knowledge_agent',
-    scope,
-    runId,
-    stepId: step.id,
-    actor: { type: 'AGENT', id: 'knowledge_agent' },
-  })
+  const outcome = await gateway
+    .call({
+      tool: 'search_knowledge',
+      args: input,
+      role: 'knowledge_agent',
+      scope,
+      runId,
+      stepId: step.id,
+      actor: { type: 'AGENT', id: 'knowledge_agent' },
+    })
+    .catch((error: unknown) => ({
+      status: 'unavailable' as const,
+      reason: error instanceof DependencyTimeoutError ? 'lookup_timeout' : 'lookup_unavailable',
+    }))
   if (outcome.status !== 'ok') {
     await tx(() => runs.finishStep(scope, step.id, { reason: outcome.reason }, undefined, true))
     await tx(() =>
       runs.finish(scope, runId, {
+        ...investigation,
         status: 'ESCALATED',
         summary: 'Knowledge retrieval unavailable. Human review required.',
       }),
@@ -51,7 +60,10 @@ export async function runKnowledge(
   )
   // Publication can change after retrieval. Recheck before exposing a draft, even without a model call.
   const current = await tx(() => app.axon.services.knowledge.result(scope, input, retrieved.hits))
-  const draft = extractiveDraft(current.hits)
+  const sources = investigation
+    ? current.hits.filter((hit) => hit.documentId === policyId)
+    : current.hits
+  const draft = extractiveDraft(sources)
   await tx(() => runs.finishStep(scope, synthesis.id, draft, undefined, !draft.grounded))
   if (!draft.grounded) {
     groundingFailuresTotal.inc()
@@ -71,10 +83,15 @@ export async function runKnowledge(
   }
   await tx(() =>
     runs.finish(scope, runId, {
-      status: draft.grounded ? 'SHADOW_COMPLETE' : 'ESCALATED',
-      summary: draft.grounded
-        ? 'Cited source excerpts prepared for human review. No customer message sent or action executed.'
-        : 'grounding_failure: insufficient current evidence. Human review required.',
+      ...investigation,
+      status:
+        draft.grounded && investigation?.status !== 'ESCALATED' ? 'SHADOW_COMPLETE' : 'ESCALATED',
+      summary:
+        investigation?.status === 'ESCALATED'
+          ? investigation.summary
+          : draft.grounded
+            ? 'Cited source excerpts prepared for human review. No customer message sent or action executed.'
+            : 'grounding_failure: insufficient current evidence. Human review required.',
     }),
   )
 }

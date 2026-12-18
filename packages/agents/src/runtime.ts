@@ -1,6 +1,6 @@
 import { v1 } from '@axon/contracts'
 import { redact, toAppError } from '@axon/core'
-import type { LlmCallMetadata, StructuredOptions, StructuredResult } from '@axon/llm'
+import type { LlmCallMetadata, StructuredOptions } from '@axon/llm'
 import { LlmError } from '@axon/llm'
 import type { z } from 'zod'
 import {
@@ -14,10 +14,13 @@ import {
 import { TRIAGE_SYSTEM, TRIAGE_VERSION } from './prompts/triage.v1.js'
 import { INVESTIGATION_SYSTEM, INVESTIGATION_VERSION } from './prompts/investigation.v1.js'
 
+type ShadowMetadata = Omit<LlmCallMetadata, 'provider'> & {
+  provider: LlmCallMetadata['provider'] | 'fixture'
+}
 export interface ModelPort {
   generateStructured<S extends z.ZodTypeAny>(
     options: StructuredOptions<S>,
-  ): Promise<StructuredResult<z.infer<S>>>
+  ): Promise<{ value: z.infer<S>; metadata: ShadowMetadata }>
 }
 export interface RunPorts {
   model: ModelPort
@@ -25,7 +28,7 @@ export interface RunPorts {
   finishStep(
     id: string,
     output: unknown,
-    metadata?: LlmCallMetadata,
+    metadata?: ShadowMetadata,
     failed?: boolean,
   ): Promise<void>
   read(tool: string, args: Record<string, string>, stepId: string): Promise<unknown>

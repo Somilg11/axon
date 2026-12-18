@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { Handoff } from './handoff-card'
 import { Activity } from 'lucide-react'
 import { Panel, StatusPill } from '@axon/ui'
 import type { v1 } from '@axon/contracts'
@@ -14,8 +15,15 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ListSkeleton } from './states'
 
-export function Trace({ runId }: { runId: string }) {
+export function Trace({
+  runId,
+  onComplete,
+}: {
+  runId: string
+  onComplete?: (run: v1.runs.RunDetail) => void
+}) {
   const { request, workspaceId } = useSession()
+  const [revision, retry] = useState(0)
   const [detail, setDetail] = useState<v1.runs.RunDetail | null>(null)
   const [error, setError] = useState('')
   const [connected, setConnected] = useState(false)
@@ -29,6 +37,7 @@ export function Trace({ runId }: { runId: string }) {
         const initial = await request<v1.runs.RunDetail>(`/runs/${runId}`)
         if (!active) return
         setDetail(initial)
+        if (initial.status !== 'RUNNING') onComplete?.(initial)
         const completed = initial.steps.filter((s) => s.status !== 'STARTED')
         const after = completed.at(-1)?.sequence ?? 0
         if (initial.status !== 'RUNNING') return
@@ -69,6 +78,7 @@ export function Trace({ runId }: { runId: string }) {
             .then((result) => {
               if (active) {
                 setDetail(result)
+                onComplete?.(result)
                 setError('')
               }
             })
@@ -86,93 +96,114 @@ export function Trace({ runId }: { runId: string }) {
       events?.close()
       setConnected(false)
     }
-  }, [runId, request, workspaceId])
+  }, [runId, request, workspaceId, revision, onComplete])
   return (
     <div className="space-y-4">
-      <Panel title="Resolution trace">
-        <div className="text-muted-foreground mb-4 flex items-center gap-2 text-xs">
-          <Activity size={12} />
-          <span>{connected ? 'Live · receiving steps' : 'Durable replay'}</span>
-          {detail && <StatusPill>{detail.status}</StatusPill>}
+      {error && (
+        <Alert>
+          <AlertDescription role="status">
+            {error}
+            <button className="underline" onClick={() => retry((n) => n + 1)}>
+              Retry
+            </button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {!detail && !error && <ListSkeleton />}
+      {detail && (
+        <div aria-live="polite">
+          {detail.status === 'RUNNING' ? (
+            <p role="status">Checking evidence…</p>
+          ) : detail.steps.some((s) => s.provider === 'fixture') ? (
+            <Handoff run={detail} />
+          ) : (
+            <Panel title={detail.status.replaceAll('_', ' ')}>{detail.summary}</Panel>
+          )}
         </div>
-        {error && (
-          <Alert className="mb-3">
-            <AlertDescription role="status">{error}</AlertDescription>
-          </Alert>
-        )}
-        {!detail && !error && <ListSkeleton />}
-        {detail?.mode === 'demo' && (
-          <p className="border-primary/30 bg-primary/10 mb-4 rounded border p-3 text-xs">
-            DEMO FIXTURE · Synthetic reference events. No business action was executed.
-          </p>
-        )}
-        <Accordion type="multiple" className="space-y-2">
-          {detail?.steps.map((step) => (
-            <AccordionItem
-              key={step.id}
-              value={step.id}
-              className="border-border rounded-md border px-3"
-            >
-              <AccordionTrigger className="gap-2 py-3 text-xs hover:no-underline">
-                <span className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="text-muted-foreground w-5 font-mono">
-                    {String(step.sequence).padStart(2, '0')}
-                  </span>
-                  <span className="font-medium">{step.kind.replaceAll('_', ' ')}</span>
-                  <StatusPill>{step.status}</StatusPill>
-                </span>
-              </AccordionTrigger>
-              <AccordionContent>
-                <div className="border-border space-y-3 border-t py-3">
-                  <p className="text-muted-foreground font-mono text-[10px]">
-                    {step.promptVersion ?? 'deterministic'} · {step.provider ?? 'no provider'} ·{' '}
-                    {step.model ?? 'no model'}
-                    <br />
-                    {step.inputTokens + step.outputTokens} tokens · {step.costCredits.toFixed(4)}{' '}
-                    credits · {step.latencyMs}ms
-                  </p>
-                  <p className="text-muted-foreground break-all font-mono text-[10px]">
-                    Input hash: {step.inputHash}
-                  </p>
-                  <Raw title="Input (redacted)" value={step.input} />
-                  {step.kind === 'KNOWLEDGE_SYNTHESIS' && step.status === 'SUCCEEDED' && (
-                    <KnowledgeExcerpts output={step.output} evidence={detail?.evidence ?? []} />
-                  )}
-                  <Raw title="Output (redacted)" value={step.output} />
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
-        {detail && (
-          <div className="border-border text-muted-foreground mt-4 border-t pt-4 text-xs leading-5">
-            <p>{detail.summary ?? 'Investigation in progress.'}</p>
-            <p className="mt-2 font-mono text-[10px]">
-              {detail.tokenCount.toLocaleString()} tokens · {detail.costCredits.toFixed(4)} credits
-              · L0 shadow
-            </p>
+      )}
+      <details className="space-y-3">
+        <summary className="cursor-pointer py-3 text-sm focus-visible:ring-2">
+          Trace and stored evidence
+        </summary>
+        <Panel title="Resolution trace">
+          <div className="text-muted-foreground mb-4 flex items-center gap-2 text-xs">
+            <Activity size={12} />
+            <span>{connected ? 'Live · receiving steps' : 'Durable replay'}</span>
+            {detail && <StatusPill>{detail.status}</StatusPill>}
           </div>
-        )}
-      </Panel>
-      <Panel title="Evidence store">
-        {detail?.evidence.length ? (
-          <Accordion type="multiple">
-            {detail.evidence.map((evidence) => (
-              <AccordionItem key={evidence.id} value={evidence.id}>
-                <AccordionTrigger className="font-mono text-xs">
-                  {evidence.tool} · {evidence.id.slice(-8)}
+          {detail?.mode === 'demo' && (
+            <p className="border-primary/30 bg-primary/10 mb-4 rounded border p-3 text-xs">
+              DEMO FIXTURE · Synthetic reference events. No business action was executed.
+            </p>
+          )}
+          <Accordion type="multiple" className="space-y-2">
+            {detail?.steps.map((step) => (
+              <AccordionItem
+                key={step.id}
+                value={step.id}
+                className="border-border rounded-md border px-3"
+              >
+                <AccordionTrigger className="gap-2 py-3 text-xs hover:no-underline">
+                  <span className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="text-muted-foreground w-5 font-mono">
+                      {String(step.sequence).padStart(2, '0')}
+                    </span>
+                    <span className="font-medium">{step.kind.replaceAll('_', ' ')}</span>
+                    <StatusPill>{step.status}</StatusPill>
+                  </span>
                 </AccordionTrigger>
                 <AccordionContent>
-                  <Raw title="Arguments" value={evidence.args} />
-                  <Raw title="Result (redacted)" value={evidence.result} />
+                  <div className="border-border space-y-3 border-t py-3">
+                    <p className="text-muted-foreground font-mono text-[10px]">
+                      {step.promptVersion ?? 'deterministic'} · {step.provider ?? 'no provider'} ·{' '}
+                      {step.model ?? 'no model'}
+                      <br />
+                      {step.inputTokens + step.outputTokens} tokens · {step.costCredits.toFixed(4)}{' '}
+                      credits · {step.latencyMs}ms
+                    </p>
+                    <p className="text-muted-foreground break-all font-mono text-[10px]">
+                      Input hash: {step.inputHash}
+                    </p>
+                    <Raw title="Input (redacted)" value={step.input} />
+                    {step.kind === 'KNOWLEDGE_SYNTHESIS' && step.status === 'SUCCEEDED' && (
+                      <KnowledgeExcerpts output={step.output} evidence={detail?.evidence ?? []} />
+                    )}
+                    <Raw title="Output (redacted)" value={step.output} />
+                  </div>
                 </AccordionContent>
               </AccordionItem>
             ))}
           </Accordion>
-        ) : (
-          <p className="text-muted-foreground text-xs">No live tool evidence in this run.</p>
-        )}
-      </Panel>
+          {detail && (
+            <div className="border-border text-muted-foreground mt-4 border-t pt-4 text-xs leading-5">
+              <p>{detail.summary ?? 'Investigation in progress.'}</p>
+              <p className="mt-2 font-mono text-[10px]">
+                {detail.tokenCount.toLocaleString()} tokens · {detail.costCredits.toFixed(4)}{' '}
+                credits · L0 shadow
+              </p>
+            </div>
+          )}
+        </Panel>
+        <Panel title="Evidence store">
+          {detail?.evidence.length ? (
+            <Accordion type="multiple">
+              {detail.evidence.map((evidence) => (
+                <AccordionItem key={evidence.id} value={evidence.id}>
+                  <AccordionTrigger className="font-mono text-xs">
+                    {evidence.tool} · {evidence.id.slice(-8)}
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    <Raw title="Arguments" value={evidence.args} />
+                    <Raw title="Result (redacted)" value={evidence.result} />
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          ) : (
+            <p className="text-muted-foreground text-xs">No live tool evidence in this run.</p>
+          )}
+        </Panel>
+      </details>
     </div>
   )
 }

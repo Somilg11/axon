@@ -1,9 +1,11 @@
 'use client'
 
+import styles from '../portal/workspace.module.css'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select'
 
 /** All console dropdowns share the accessible shadcn Select behavior, including keyboard navigation. */
 export function Choice({
+  workspace = false,
   label,
   value,
   onChange,
@@ -11,6 +13,7 @@ export function Choice({
   className,
   disabled = false,
 }: {
+  workspace?: boolean
   label: string
   value: string
   onChange(value: string): void
@@ -27,7 +30,7 @@ export function Choice({
       <SelectTrigger aria-label={label} className={className}>
         <SelectValue placeholder={label} />
       </SelectTrigger>
-      <SelectContent position="popper">
+      <SelectContent position="popper" className={workspace ? styles.popup : undefined}>
         {options.map((option) => (
           <SelectItem key={option.value || '__all__'} value={option.value || '__all__'}>
             {option.label}

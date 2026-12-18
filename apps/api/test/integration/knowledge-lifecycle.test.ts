@@ -1,3 +1,4 @@
+import { DependencyTimeoutError } from '@axon/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { KnowledgeModels } from '@axon/knowledge'
 import {
@@ -13,6 +14,7 @@ const models: KnowledgeModels = {
   embeddingModel: 'test-384',
   embed: async (texts) =>
     texts.map((text) => {
+      if (text === 'timeout') throw new DependencyTimeoutError('retrieval', 12000)
       const vector = Array<number>(384).fill(0)
       vector[/subscription/i.test(text) ? 1 : 0] = 1
       return vector
@@ -206,7 +208,7 @@ describe.skipIf(!hasDatabase)('knowledge lifecycle and trace boundaries', () => 
   })
   it('persists cited extractive knowledge traces and escalates unsupported questions without an LLM', async () => {
     const conversationId = await createConversationRow(a)
-    for (const query of ['refund', 'unanswerable question']) {
+    for (const query of ['refund', 'unanswerable question', 'timeout']) {
       const created = await a.app.inject({
         method: 'POST',
         url: '/v1/runs',
@@ -236,6 +238,15 @@ describe.skipIf(!hasDatabase)('knowledge lifecycle and trace boundaries', () => 
       expect(replay.status).toBe(query === 'refund' ? 'SHADOW_COMPLETE' : 'ESCALATED')
       expect(replay.autonomyLevel).toBe(0)
       expect(replay.tokenCount).toBe(0)
+      if (query === 'timeout') {
+        expect(replay.evidence).toEqual([])
+        expect(replay.steps.at(-1)).toMatchObject({
+          kind: 'KNOWLEDGE_RETRIEVAL',
+          status: 'FAILED',
+          output: { reason: 'lookup_timeout' },
+        })
+        continue
+      }
       expect(replay.evidence[0].tool).toBe('search_knowledge')
       const draft = replay.steps.find(
         (step: { kind: string }) => step.kind === 'KNOWLEDGE_SYNTHESIS',

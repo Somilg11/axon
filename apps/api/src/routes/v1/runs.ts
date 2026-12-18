@@ -1,3 +1,5 @@
+import { conversationVisibility } from '@axon/services'
+import { attempts, demoAttempt } from '../../services/demo.js'
 import { Readable } from 'node:stream'
 import { setTimeout } from 'node:timers/promises'
 import { z } from 'zod'
@@ -34,11 +36,31 @@ export const runRoutes: FastifyPluginAsync = async (app) => {
     return run
   }
 
-  app.get('/agent-capabilities', { config: { permission: 'run:read' } }, async () => ({
-    configured: coordinator.configured(),
-    autonomyLevel: 0,
-    modes: ['demo', 'triage', 'investigation', 'knowledge'],
-  }))
+  app.get(
+    '/agent-capabilities',
+    { config: { permission: 'run:read' } },
+    scoped(async (request) => {
+      const ids = [...attempts.keys()].filter((id) => demoAttempt(request.tenant, id))
+      const visible = ids.length
+        ? await currentClient(app.axon.prisma).conversation.findMany({
+            where: {
+              ...tenantWhere(request.tenant),
+              ...conversationVisibility(request.auth.principal),
+              id: { in: ids },
+            },
+            select: { id: true },
+          })
+        : []
+      return {
+        fixtures: ids
+          .filter((id) => visible.some((row) => row.id === id))
+          .map((id) => ({ id, ...attempts.get(id) })),
+        configured: coordinator.configured(),
+        autonomyLevel: 0,
+        modes: ['demo', 'triage', 'investigation', 'knowledge'],
+      }
+    }),
+  )
   app.get(
     '/workspaces',
     { config: { permission: 'workspace:read' } },
@@ -102,7 +124,9 @@ export const runRoutes: FastifyPluginAsync = async (app) => {
   )
   app.post('/runs', { config: { permission: 'run:execute' } }, async (request, reply) => {
     const input = parseBody(v1.runs.createRun, request)
-    if (!['demo', 'knowledge'].includes(input.mode) && !coordinator.configured())
+    const fixture =
+      input.mode === 'investigation' && demoAttempt(request.tenant, input.conversationId)
+    if (!fixture && !['demo', 'knowledge'].includes(input.mode) && !coordinator.configured())
       throw new ConfigurationError(
         'Configure an LLM provider in .env before running agents. Demo traces work without a provider.',
       )
@@ -119,7 +143,7 @@ export const runRoutes: FastifyPluginAsync = async (app) => {
       }
       request.authorizeResource('read', { ...resource, type: 'conversation' })
       request.authorizeResource('execute', { ...resource, type: 'run' })
-      if (input.mode === 'knowledge')
+      if (fixture || input.mode === 'knowledge')
         request.authorizeResource('read', {
           type: 'knowledge',
           id: conversation.workspaceId,
@@ -130,16 +154,21 @@ export const runRoutes: FastifyPluginAsync = async (app) => {
         actor: { type: request.auth.actorType, id: request.auth.actorId },
         requestId: request.requestId,
       })
-      if (input.knowledge) {
-        const step = await runs.startStep(
-          request.tenant,
-          created.id,
-          'KNOWLEDGE_REQUEST',
-          input.knowledge,
-        )
+      const lookup = fixture
+        ? {
+            query:
+              'Payment webhook recovery when a captured payment leaves the order in PAYMENT_FAILED',
+            asOf: conversation.openedAt.toISOString(),
+            jurisdiction: 'IN',
+            productLine: 'store',
+            limit: 5,
+          }
+        : input.knowledge
+      if (lookup) {
+        const step = await runs.startStep(request.tenant, created.id, 'KNOWLEDGE_REQUEST', lookup)
         await runs.finishStep(request.tenant, step.id, {
           accepted: true,
-          metadataSource: 'operator',
+          metadataSource: fixture ? 'fixture · ticket opened' : 'operator',
           autonomyLevel: 0,
         })
       }

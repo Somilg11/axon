@@ -46,6 +46,7 @@ export const SENSITIVE_KEY_PATTERNS: readonly string[] = [
 
 /** Values shaped like PII, redacted wherever they appear — including free text. */
 const VALUE_PATTERNS: ReadonlyArray<{ name: string; pattern: RegExp; replacement: string }> = [
+  { name: 'bot_key', pattern: /axb_[A-Za-z0-9_-]{43}/g, replacement: '[API_KEY]' },
   { name: 'email', pattern: /[\w.+-]+@[\w-]+\.[\w.-]+/gi, replacement: '[EMAIL]' },
   // Card-like 13–19 digit runs, optionally separated. Luhn-checked below.
   { name: 'card', pattern: /\b(?:\d[ -]*?){13,19}\b/g, replacement: '[CARD]' },

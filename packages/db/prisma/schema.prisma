@@ -95,6 +95,7 @@ model Workspace {
   knowledgeDocuments KnowledgeDocument[]
   idempotencyKeys    IdempotencyKey[]
   toolCalls          ToolCall[]
+  bots               SupportBot[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -752,7 +753,7 @@ model KnowledgeDocument {
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  chunks KnowledgeChunk[]
+  chunks      KnowledgeChunk[]
   constraints KnowledgeConstraint[]
 
   @@unique([workspaceId, sourceType, sourceRef])
@@ -764,21 +765,21 @@ model KnowledgeDocument {
 
 /// Partitioned by workspace. Vector and lexical indexes exist only on each workspace partition (§6).
 model KnowledgeChunk {
-  id String
+  id             String
   organizationId String
-  workspaceId String
-  documentId String
-  ordinal Int
-  heading String
-  content String
-  tokens Int
-  jurisdiction String
-  productLine String
+  workspaceId    String
+  documentId     String
+  ordinal        Int
+  heading        String
+  content        String
+  tokens         Int
+  jurisdiction   String
+  productLine    String
   embeddingModel String
-  embedding Unsupported("vector(384)")
-  search Unsupported("tsvector")?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  embedding      Unsupported("vector(384)")
+  search         Unsupported("tsvector")?
+  createdAt      DateTime                   @default(now())
+  updatedAt      DateTime                   @updatedAt
 
   document KnowledgeDocument @relation(fields: [documentId, organizationId, workspaceId], references: [id, organizationId, workspaceId], onDelete: Cascade)
 
@@ -789,14 +790,14 @@ model KnowledgeChunk {
 }
 
 model KnowledgeConstraint {
-  id String @id
+  id             String   @id
   organizationId String
-  workspaceId String
-  documentId String
-  key String
-  value Json
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  workspaceId    String
+  documentId     String
+  key            String
+  value          Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   document KnowledgeDocument @relation(fields: [documentId, organizationId, workspaceId], references: [id, organizationId, workspaceId], onDelete: Cascade)
 
@@ -964,29 +965,29 @@ model AuditLog {
   @@map("audit_logs")
 }
 
-
 /// Shadow runs never authorize a business write. Phase 8 owns execution (§4.1).
 model Run {
-  id                  String    @id
-  organizationId      String
-  workspaceId         String
-  conversationId      String
-  mode                String
-  status              String    @default("RUNNING")
-  autonomyLevel       Int       @default(0)
-  category            String?
-  rootCause           String?
-  confidence          Float?
-  injectionSuspected  Boolean   @default(false)
-  promptVersion       String?
-  summary             String?
-  tokenCount          Int       @default(0)
-  costCredits         Float     @default(0)
-  createdAt           DateTime  @default(now())
-  completedAt         DateTime?
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  steps RunStep[]
-  evidence Evidence[]
+  id                 String       @id
+  organizationId     String
+  workspaceId        String
+  conversationId     String
+  mode               String
+  status             String       @default("RUNNING")
+  autonomyLevel      Int          @default(0)
+  category           String?
+  rootCause          String?
+  confidence         Float?
+  injectionSuspected Boolean      @default(false)
+  promptVersion      String?
+  summary            String?
+  tokenCount         Int          @default(0)
+  costCredits        Float        @default(0)
+  createdAt          DateTime     @default(now())
+  completedAt        DateTime?
+  conversation       Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  steps              RunStep[]
+  evidence           Evidence[]
+
   @@index([organizationId, workspaceId, createdAt])
   @@index([organizationId, conversationId])
   @@map("runs")
@@ -994,35 +995,36 @@ model Run {
 
 /// Sequence is allocated under a row lock; reconnects replay this durable order (§9.3).
 model RunStep {
-  id             String @id
+  id             String     @id
   organizationId String
   workspaceId    String
   runId          String
   sequence       Int
   kind           String
-  status         String @default("STARTED")
+  status         String     @default("STARTED")
   inputHash      String
   input          Json
-  output         Json @default("{}")
+  output         Json       @default("{}")
   promptVersion  String?
   provider       String?
   model          String?
   modelVersion   String?
-  inputTokens    Int @default(0)
-  outputTokens   Int @default(0)
-  costCredits    Float @default(0)
-  latencyMs      Int @default(0)
-  startedAt      DateTime @default(now())
+  inputTokens    Int        @default(0)
+  outputTokens   Int        @default(0)
+  costCredits    Float      @default(0)
+  latencyMs      Int        @default(0)
+  startedAt      DateTime   @default(now())
   completedAt    DateTime?
-  run Run @relation(fields: [runId], references: [id], onDelete: Cascade)
-  evidence Evidence[]
+  run            Run        @relation(fields: [runId], references: [id], onDelete: Cascade)
+  evidence       Evidence[]
+
   @@unique([runId, sequence])
   @@index([organizationId, runId])
   @@map("run_steps")
 }
 
 model Evidence {
-  id             String @id
+  id             String   @id
   organizationId String
   workspaceId    String
   runId          String
@@ -1031,8 +1033,52 @@ model Evidence {
   args           Json
   result         Json
   createdAt      DateTime @default(now())
-  run Run @relation(fields: [runId], references: [id], onDelete: Cascade)
-  step RunStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  run            Run      @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step           RunStep  @relation(fields: [stepId], references: [id], onDelete: Cascade)
+
   @@index([organizationId, runId])
   @@map("evidence")
+}
+
+model SupportBot {
+  id             String    @id
+  organizationId String
+  workspaceId    String
+  name           String
+  instruction    String
+  documentId     String
+  tokenHash      String?   @unique
+  prefix         String?
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  turns          BotTurn[]
+
+  @@unique([id, organizationId, workspaceId])
+  @@index([organizationId, workspaceId])
+  @@map("support_bots")
+}
+
+model BotTurn {
+  id             String     @id
+  organizationId String
+  workspaceId    String
+  botId          String
+  sessionHash    String
+  requestId      String
+  source         String?
+  attempts       Json?
+  limited        Boolean    @default(false)
+  fingerprint    String
+  question       String
+  result         Json
+  latencyMs      Int
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  bot            SupportBot @relation(fields: [botId, organizationId, workspaceId], references: [id, organizationId, workspaceId], onDelete: Cascade)
+
+  @@unique([botId, sessionHash, requestId])
+  @@index([organizationId, workspaceId, botId, createdAt])
+  @@map("bot_turns")
 }

@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Panel, StatusPill, EmptyState } from '@axon/ui'
 import type { v1 } from '@axon/contracts'
@@ -11,7 +12,7 @@ import { KnowledgeRunForm } from './knowledge-run-form'
 import { Button } from '@/components/ui/button'
 import { Choice } from '@/components/ui/choice'
 import { PromptDialog } from '@/components/ui/prompt-dialog'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+
 import { DataError, ListSkeleton } from './states'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 
@@ -22,8 +23,24 @@ export function Conversation({ id }: { id: string }) {
     error,
     reload: reloadTicket,
   } = useData<v1.conversations.ConversationDetail>(`/conversations/${id}`)
-  const { data: runs, reload } = useData<Page<v1.runs.Run>>(`/runs?conversationId=${id}&limit=50`)
-  const { data: capability } = useData<{ configured: boolean }>('/agent-capabilities')
+  const {
+    data: runs,
+    error: historyError,
+    reload,
+  } = useData<Page<v1.runs.Run>>(`/runs?conversationId=${id}&limit=100`)
+  const {
+    data: capability,
+    error: capError,
+    reload: retryCapability,
+  } = useData<{ configured: boolean; fixtures?: { id: string; payment: string; order: string }[] }>(
+    '/agent-capabilities',
+  )
+  const fixture = capability?.fixtures?.find((row) => row.id === id)
+  const [statuses, setStatuses] = useState<Record<string, string>>({})
+  const onComplete = useCallback(
+    (run: v1.runs.RunDetail) => setStatuses((old) => ({ ...old, [run.id]: run.status })),
+    [],
+  )
   const [selected, setSelected] = useState('')
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -33,14 +50,15 @@ export function Conversation({ id }: { id: string }) {
     setUnmasked({})
     setActionError('')
   }, [id, workspaceId])
-  async function start(mode: 'demo' | 'triage' | 'investigation') {
+  async function start() {
     setBusy(true)
     setActionError('')
     try {
       const run = await request<v1.runs.Run>('/runs', {
         method: 'POST',
-        body: JSON.stringify({ conversationId: id, mode }),
+        body: JSON.stringify({ conversationId: id, mode: 'investigation' }),
       })
+      setStatuses((old) => ({ ...old, [run.id]: run.status }))
       setSelected(run.id)
       reload()
     } catch (err) {
@@ -56,7 +74,10 @@ export function Conversation({ id }: { id: string }) {
     })
     setUnmasked((current) => ({ ...current, [messageId]: result.body }))
   }
-  const runId = selected || runs?.data[0]?.id
+  const requested = useSearchParams().get('run')
+  const runId = selected || runs?.data.find((row) => row.id === requested)?.id || runs?.data[0]?.id
+  const running =
+    runId && (statuses[runId] ?? runs?.data.find((row) => row.id === runId)?.status) === 'RUNNING'
   if (error)
     return (
       <div className="p-4 sm:p-8">
@@ -65,13 +86,13 @@ export function Conversation({ id }: { id: string }) {
     )
   if (!ticket) return <ListSkeleton />
   return (
-    <div className="p-5 lg:p-6">
+    <div className="workspace-page">
       <Link href="/conversations" className="text-muted-foreground text-xs hover:underline">
         ← Conversations
       </Link>
       <div className="my-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">{ticket.subject ?? 'Untitled conversation'}</h1>
+          <h1 className="text-base font-medium">{ticket.subject ?? 'Untitled conversation'}</h1>
           <div className="mt-2 flex gap-2">
             <StatusPill>{ticket.status}</StatusPill>
             <StatusPill>{ticket.priority}</StatusPill>
@@ -80,183 +101,138 @@ export function Conversation({ id }: { id: string }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => {
-              void start('demo')
-            }}
+            disabled={busy || Boolean(running) || (!fixture && !capability?.configured)}
+            onClick={() => void start()}
           >
-            Demo trace
-          </Button>
-          <Button
-            variant="outline"
-            disabled={busy || !capability?.configured}
-            onClick={() => {
-              void start('triage')
-            }}
-          >
-            Triage
-          </Button>
-          <Button
-            disabled={busy || !capability?.configured}
-            onClick={() => {
-              void start('investigation')
-            }}
-          >
-            {busy ? 'Starting…' : 'Investigate'}
+            {busy
+              ? 'Starting…'
+              : running
+                ? 'Investigating…'
+                : actionError
+                  ? 'Retry investigation'
+                  : 'Run investigation'}
           </Button>
         </div>
       </div>
-      {capability && !capability.configured && (
-        <p className="text-muted-foreground mb-4 text-xs">
-          Live agents need an LLM provider key. Demo traces are available now.
-        </p>
-      )}
+      <p className="text-muted-foreground mb-5 text-xs leading-5">
+        L0 · Read only{' '}
+        {fixture
+          ? ' · Controlled fixture · ' +
+            fixture.order +
+            ' / ' +
+            fixture.payment +
+            ' · Policy at ticket opening (IN / store)'
+          : capability && !capability.configured
+            ? ' · Investigation requires a model provider. Open policy search below for extractive retrieval.'
+            : ''}
+      </p>
+      {capError && <DataError message={capError} retry={retryCapability} />}
+      {historyError && <DataError message={historyError} retry={reload} />}
       {actionError && (
         <Alert variant="destructive" className="mb-4">
           <AlertDescription role="alert">{actionError}</AlertDescription>
         </Alert>
       )}
-      <KnowledgeRunForm
-        key={`${workspaceId}:${id}`}
-        conversationId={id}
-        onStarted={(runId) => {
-          setSelected(runId)
-          reload()
-        }}
-      />
-      <Tabs defaultValue="conversation" className="w-full">
-        <TabsList className="mb-4 grid w-full grid-cols-3 xl:hidden">
-          <TabsTrigger value="conversation">Conversation</TabsTrigger>
-          <TabsTrigger value="trace">Evidence & trace</TabsTrigger>
-          <TabsTrigger value="context">Context</TabsTrigger>
-        </TabsList>
-        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(240px,1fr)_minmax(320px,1.4fr)_200px]">
-          <TabsContent
-            value="conversation"
-            className="mt-0 min-w-0 data-[state=inactive]:hidden xl:data-[state=inactive]:block"
-            forceMount
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+          <Panel
+            title={`Conversation · ${ticket.messageCount} ${ticket.messageCount === 1 ? 'message' : 'messages'}`}
           >
-            <Panel title={`Conversation · ${ticket.messageCount} messages`}>
-              <div className="space-y-4">
-                {ticket.messages.map((message) => (
-                  <article
-                    key={message.id}
-                    className={`border-border rounded-lg border p-3 ${message.direction === 'INBOUND' ? 'bg-background' : 'bg-accent/40'}`}
-                  >
-                    <div className="text-muted-foreground mb-2 flex justify-between text-[10px]">
-                      <span>{message.authorType.replaceAll('_', ' ')}</span>
-                      <time>{new Date(message.sentAt).toLocaleTimeString()}</time>
-                    </div>
-                    <p className="whitespace-pre-wrap text-[13px] leading-6">
-                      {unmasked[message.id] ?? message.body}
-                    </p>
-                    {message.redacted && (
-                      <div className="text-muted-foreground mt-2 flex items-center gap-2 text-[10px]">
-                        <span>
-                          {unmasked[message.id] ? 'Original visible · audited' : 'PII redacted'}
-                        </span>
-                        {user.memberships.some((m) => m.piiAccess) &&
-                          (unmasked[message.id] ? (
-                            <Button
-                              variant="link"
-                              size="sm"
-                              onClick={() =>
-                                setUnmasked((current) => {
-                                  const next = { ...current }
-                                  delete next[message.id]
-                                  return next
-                                })
-                              }
-                            >
-                              Hide
-                            </Button>
-                          ) : (
-                            <PromptDialog
-                              trigger={
-                                <Button variant="link" size="sm">
-                                  View original
-                                </Button>
-                              }
-                              title="View original message"
-                              description="This access is recorded in the audit log. Explain why you need the original customer data."
-                              label="Reason for access"
-                              submitLabel="View original"
-                              minLength={10}
-                              multiline
-                              onSubmit={(reason) => unmask(message.id, reason)}
-                            />
-                          ))}
-                      </div>
-                    )}
-                  </article>
-                ))}
-                {!ticket.messages.length && <EmptyState>No messages yet.</EmptyState>}
-              </div>
-            </Panel>
-          </TabsContent>
-          <TabsContent
-            value="trace"
-            className="mt-0 min-w-0 data-[state=inactive]:hidden xl:data-[state=inactive]:block"
-            forceMount
-          >
-            <div>
-              {runs?.data.length ? (
-                <Choice
-                  label="Replay run"
-                  value={runId ?? ''}
-                  onChange={setSelected}
-                  options={[
-                    ...(selected && !runs.data.some((r) => r.id === selected)
-                      ? [{ value: selected, label: 'New run · starting' }]
-                      : []),
-                    ...runs.data.map((run) => ({
-                      value: run.id,
-                      label: `${run.mode.toUpperCase()} · ${new Date(run.createdAt).toLocaleString()} · ${run.status.replaceAll('_', ' ')}`,
-                    })),
-                  ]}
-                  className="mb-3 w-full min-w-0"
-                />
-              ) : null}
-              {runId ? (
-                <Trace key={`${workspaceId}.${runId}`} runId={runId} />
-              ) : (
-                <Panel title="Evidence & trace">
-                  <EmptyState>Start a demo or investigation to see the reasoning.</EmptyState>
-                </Panel>
-              )}
-            </div>
-          </TabsContent>
-          <TabsContent
-            value="context"
-            className="mt-0 min-w-0 data-[state=inactive]:hidden xl:data-[state=inactive]:block"
-            forceMount
-          >
-            <Panel title="Context">
-              <dl className="space-y-4 text-xs">
-                {[
-                  ['Customer', ticket.customerId ?? 'Not linked'],
-                  ['Queue', ticket.queueId ?? 'Unrouted'],
-                  ['Assigned to', ticket.assigneeId ?? 'Unassigned'],
-                  [
-                    'SLA due',
-                    ticket.slaDueAt ? new Date(ticket.slaDueAt).toLocaleString() : 'No SLA set',
-                  ],
-                  ['Opened', new Date(ticket.openedAt).toLocaleString()],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <dt className="text-muted-foreground mb-1">{label}</dt>
-                    <dd className="break-all">{value}</dd>
+            <div className="space-y-4">
+              {ticket.messages.map((message) => (
+                <article
+                  key={message.id}
+                  className={`border-border rounded-lg border p-3 ${message.direction === 'INBOUND' ? 'bg-background' : 'bg-accent/40'}`}
+                >
+                  <div className="text-muted-foreground mb-2 flex justify-between text-[10px]">
+                    <span>{message.authorType.replaceAll('_', ' ')}</span>
+                    <time>{new Date(message.sentAt).toLocaleTimeString()}</time>
                   </div>
-                ))}
-              </dl>
-              <p className="border-border text-muted-foreground mt-5 border-t pt-4 text-[11px] leading-5">
-                L0 shadow mode. Agents cannot change orders, payments, or ticket state.
-              </p>
-            </Panel>
-          </TabsContent>
+                  <p className="whitespace-pre-wrap text-[13px] leading-6">
+                    {unmasked[message.id] ?? message.body}
+                  </p>
+                  {message.redacted && (
+                    <div className="text-muted-foreground mt-2 flex items-center gap-2 text-[10px]">
+                      <span>
+                        {unmasked[message.id] ? 'Original visible · audited' : 'PII redacted'}
+                      </span>
+                      {user.memberships.some((m) => m.piiAccess) &&
+                        (unmasked[message.id] ? (
+                          <Button
+                            variant="link"
+                            size="sm"
+                            onClick={() =>
+                              setUnmasked((current) => {
+                                const next = { ...current }
+                                delete next[message.id]
+                                return next
+                              })
+                            }
+                          >
+                            Hide
+                          </Button>
+                        ) : (
+                          <PromptDialog
+                            trigger={
+                              <Button variant="link" size="sm">
+                                View original
+                              </Button>
+                            }
+                            title="View original message"
+                            description="This access is recorded in the audit log. Explain why you need the original customer data."
+                            label="Reason for access"
+                            submitLabel="View original"
+                            minLength={10}
+                            multiline
+                            onSubmit={(reason) => unmask(message.id, reason)}
+                          />
+                        ))}
+                    </div>
+                  )}
+                </article>
+              ))}
+              {!ticket.messages.length && <EmptyState>No messages yet.</EmptyState>}
+            </div>
+          </Panel>
+          <KnowledgeRunForm
+            key={`${workspaceId}:${id}`}
+            conversationId={id}
+            onStarted={(runId) => {
+              setSelected(runId)
+              reload()
+            }}
+          />
         </div>
-      </Tabs>
+        <div className="min-w-0 space-y-3">
+          {runs?.data.length ? (
+            <Choice
+              workspace
+              label="Run history"
+              value={runId ?? ''}
+              onChange={setSelected}
+              options={[
+                ...(selected && !runs.data.some((r) => r.id === selected)
+                  ? [{ value: selected, label: 'New run · starting' }]
+                  : []),
+                ...runs.data.map((run) => ({
+                  value: run.id,
+                  label: `${run.mode.toUpperCase()} · ${new Date(run.createdAt).toLocaleString()} · ${(statuses[run.id] ?? run.status).replaceAll('_', ' ')}`,
+                })),
+              ]}
+              className="mb-3 w-full min-w-0"
+            />
+          ) : null}
+          {runId ? (
+            <Trace key={`${workspaceId}.${runId}`} runId={runId} onComplete={onComplete} />
+          ) : (
+            <Panel title="Operator handoff">
+              <EmptyState>
+                Run an investigation to check the evidence. No customer data will change.
+              </EmptyState>
+            </Panel>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

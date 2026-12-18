@@ -1,3 +1,4 @@
+import * as bots from './bots.js'
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi'
 import { z } from 'zod'
 import { cursorPaginationQuery, paginated, problemDetails } from '../common/primitives.js'
@@ -20,6 +21,29 @@ const id = z.object({ id: z.string() })
 /** Public console contracts include replay and failure shapes; streaming is authenticated like every read. */
 export function registerRunPaths(registry: OpenAPIRegistry) {
   registry.registerComponent('securitySchemes', 'SessionBearer', { type: 'http', scheme: 'bearer' })
+  registry.registerComponent('securitySchemes', 'BotBearer', { type: 'http', scheme: 'bearer' })
+  for (const [method, path, input, output] of [
+    ['get', '/bots', null, z.object({ data: z.array(bots.bot) })],
+    ['post', '/bots', bots.setup, bots.bot],
+    ['post', '/bots/{id}', bots.setup, bots.bot],
+    ['post', '/bots/{id}/key', bots.keyAction, bots.keyResult],
+    ['post', '/bots/{id}/test', bots.message, bots.result],
+    ['get', '/bots/usage', null, bots.usage],
+    ['get', '/bots/{id}/report', null, bots.report],
+    ['post', '/chat', bots.chat, bots.result],
+  ] as const)
+    registry.registerPath({
+      method,
+      path,
+      tags: ['Bots'],
+      security: path === '/chat' ? [{ BotBearer: [] }] : security,
+      request: {
+        ...(path.includes('{id}') ? { params: id } : {}),
+        ...(path.endsWith('/report') || path.endsWith('/usage') ? { query: bots.days } : {}),
+        ...(input ? { body: { required: true, content: json(input) } } : {}),
+      },
+      responses: { ...errors, 200: { description: 'Success', content: json(output) } },
+    })
   registry.registerPath({
     method: 'post',
     path: '/auth/register',
@@ -78,6 +102,7 @@ export function registerRunPaths(registry: OpenAPIRegistry) {
         content: json(
           z.object({
             configured: z.boolean(),
+            fixtures: z.array(z.object({ id: z.string(), order: z.string(), payment: z.string() })),
             autonomyLevel: z.literal(0),
             modes: z.array(z.string()),
           }),

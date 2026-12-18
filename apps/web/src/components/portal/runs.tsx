@@ -18,12 +18,13 @@ export function Runs() {
     `/runs?limit=100${status ? `&status=${status}` : ''}`,
   )
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <h1 className="mb-2 text-xl font-semibold">Run explorer</h1>
+    <div className="workspace-page">
+      <h1 className="mb-2 text-base font-medium">Run history</h1>
       <p className="text-muted-foreground mb-6 text-xs">
         Every recommendation has a permanent trace.
       </p>
       <Choice
+        workspace
         label="Run status"
         value={status}
         onChange={(value) => {
@@ -45,19 +46,19 @@ export function Runs() {
         {data && !data.data.length && (
           <EmptyView
             title="Nothing to replay yet."
-            description="Start a demo or shadow investigation from a conversation. Its trace will appear here."
+            description="Run an investigation from a conversation. Its trace will appear here."
             drawing="trace"
           />
         )}
         {data?.data.map((run) => (
           <Link
             key={run.id}
-            href={`/conversations/${run.conversationId}`}
+            href={`/conversations/${run.conversationId}?run=${run.id}`}
             className="border-border hover:bg-accent/40 flex items-center justify-between gap-4 border-b py-4 text-xs"
           >
             <div>
               <p className="font-medium">
-                {run.category ?? 'Classifying'} · {run.mode.toUpperCase()}
+                {run.category ?? 'Shadow'} · {run.mode.toUpperCase()}
               </p>
               <p className="text-muted-foreground mt-1">
                 {run.rootCause?.replaceAll('_', ' ') ?? run.summary ?? 'Investigation in progress'}

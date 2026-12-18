@@ -110,7 +110,7 @@ function KnowledgeWorkspace() {
   }
 
   return (
-    <div className="mx-auto max-w-[1320px] space-y-6 p-4 sm:p-6 xl:p-8">
+    <div className="workspace-page space-y-4">
       <header>
         <p className="text-muted-foreground text-xs">{workspaceName} / knowledge</p>
         <h1 className="mt-2 text-2xl font-semibold">Knowledge and policy</h1>
@@ -145,7 +145,7 @@ function KnowledgeWorkspace() {
         </div>
       </div>
       {documents.error && <DataError message={documents.error} retry={documents.reload} />}
-      <div className="grid items-start gap-6 xl:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Add a Markdown policy draft</CardTitle>

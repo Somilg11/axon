@@ -11,6 +11,9 @@ export function conversationVisibility(
       grant.organizationId === principal.organizationId &&
       ROLE_PERMISSIONS[grant.role].includes(permission),
   )
+  // Prisma discards an empty object inside OR, accidentally limiting owners to assigned rows.
+  if (grants.some((grant) => !grant.workspaceId))
+    return { organizationId: principal.organizationId }
   return {
     organizationId: principal.organizationId,
     OR: [

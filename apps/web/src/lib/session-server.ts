@@ -23,5 +23,5 @@ export async function requireSession() {
 }
 
 export async function redirectSignedIn() {
-  if (await hasValidSession()) redirect('/dashboard')
+  if (await hasValidSession()) redirect('/conversations')
 }

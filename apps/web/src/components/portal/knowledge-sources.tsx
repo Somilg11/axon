@@ -1,3 +1,4 @@
+import { Choice } from '@/components/ui/choice'
 import { useState } from 'react'
 import type { v1 } from '@axon/contracts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -72,7 +73,11 @@ export function KnowledgeSources({
               <p className="font-medium">
                 {doc.title} <Badge variant="outline">{doc.status}</Badge>
               </p>
-              <p className="mt-2 text-xs">Rules: {JSON.stringify(doc.constraints)}</p>
+              <p className="mt-2 text-xs">
+                {Object.entries(doc.constraints)
+                  .map(([key, value]) => key.replaceAll('_', ' ') + ' · ' + value)
+                  .join(' / ') || 'No additional rules'}
+              </p>
               <Button className="mt-2" variant="outline" onClick={() => void review(doc.id)}>
                 Review source
               </Button>
@@ -85,22 +90,24 @@ export function KnowledgeSources({
                 <div className="mt-3 space-y-2">
                   <label className="block text-xs">
                     Supersede a published version (optional)
-                    <select
-                      className="bg-background mt-1 block w-full rounded border p-2"
+                    <Choice
+                      workspace
+                      label="Supersede a published version"
+                      className="mt-1 w-full"
                       value={predecessors[doc.id] ?? ''}
-                      onChange={(event) =>
-                        setPredecessors((value) => ({ ...value, [doc.id]: event.target.value }))
+                      onChange={(next) =>
+                        setPredecessors((value) => ({ ...value, [doc.id]: next }))
                       }
-                    >
-                      <option value="">Publish without supersession</option>
-                      {documents
-                        ?.filter((other) => other.status === 'PUBLISHED')
-                        .map((other) => (
-                          <option key={other.id} value={other.id}>
-                            {other.sourceRef ?? other.title}
-                          </option>
-                        ))}
-                    </select>
+                      options={[
+                        { value: '', label: 'Publish without supersession' },
+                        ...(documents ?? [])
+                          .filter((other) => other.status === 'PUBLISHED')
+                          .map((other) => ({
+                            value: other.id,
+                            label: other.sourceRef ?? other.title,
+                          })),
+                      ]}
+                    />
                   </label>
                   <Button
                     disabled={busy || !reviews[doc.id]}

@@ -4,14 +4,236 @@
 
 **Autonomous Experience & Resolution Network**
 
-AI agents that _resolve_ customer issues — investigate, act, verify, and close —
-with a human always able to see why, intervene, and override.
-
-_Don't answer tickets. Resolve them._
+Investigate support tickets with read-only tools, replay the evidence, and hand off to a human.
 
 </div>
 
 ---
+
+## Local support bot
+
+Use Node 22+, pnpm 11+ and local synthetic Postgres/pgvector and Redis only.
+On a fresh checkout install dependencies, copy `.env.example` only if `.env` does not exist,
+verify both database endpoints and Redis are local, then run `pnpm infra:up`.
+For existing installations keep the current data. Run from the repository root.
+
+```bash
+pnpm db:generate
+pnpm --filter @axon/db migrate:deploy
+# Only on a fresh, empty local demo database
+pnpm db:seed
+# Only when the local retrieval weights are absent
+pnpm --filter @axon/knowledge models:prepare
+# Terminal 1
+AXON_BOT_MODE=local AXON_LOCAL_DEMO=1 API_HOST=127.0.0.1 pnpm --filter @axon/api dev
+# Terminal 2
+pnpm --filter @axon/web exec next dev --hostname 127.0.0.1 --port 3000
+```
+
+1. Open [Sign in](http://localhost:3000/login) on **localhost**. Use the local owner
+   shown there. The seeded Acme workspace named **production** is synthetic.
+2. In **Knowledge**, enter a policy title, a unique source version, today's UTC date
+   and the sentence “Delivery takes 30 to 45 minutes.” without quotation marks.
+   Keep IN/store. Save draft, review source and publish the reviewed draft.
+3. In **Bots**, create a bot called Basil, choose a greeting and select that published
+   version. On this checkout Basil and its example FAQ already exist. You can change
+   either setting and save. Editing requires an administrator session with workspace
+   write and knowledge read access. Publishing requires knowledge write access.
+4. **Playground** uses the saved settings and the same chat service with test traffic.
+   Try “How long does delivery take?” or “Where is my order ORD-2005?”.
+   No key is needed. No customer system is modified.
+5. **Integration** asks for the signed-in administrator's password to issue, rotate
+   or revoke a server key. Copy it once. Only a hash and display prefix are kept.
+   Switching tabs or copying dismisses the value. Rotation immediately replaces the key.
+6. In another terminal, run the sample server below. Paste the key at the hidden
+   prompt. Do not put it in client code, a public variable, a URL or shell history.
+
+```bash
+# Bash or zsh
+(cd apps/api && read -rs AXON_INTEGRATION_KEY && export AXON_INTEGRATION_KEY && node --import tsx scripts/diner.ts)
+```
+
+Open [Basil delivery help](http://127.0.0.1:3100). Send both questions, then
+“Where is my order ORD-2099?” to see a safe handoff. Return to **Usage** and
+refresh. Open a conversation for its messages, source excerpt, document version,
+passage ID, lookup result and provider details. Stop the diner with Ctrl+C.
+Revoke the sample key when finished.
+
+### Chat contract and trust boundary
+
+The runnable [server example](apps/api/scripts/diner.ts) binds to loopback and
+simulates one signed-in diner. Its browser accepts only a question and message UUID.
+The fixed adapter is available only in local demo mode, in the seeded Acme workspace.
+It reads one known order through the gateway and verifies the returned owner,
+workspace, reference and payment status. A real integration must authenticate the
+customer in the business backend, map that subject to a tenant-scoped account,
+authorize each order before reading and check ownership again on return.
+Implement a typed read-only adapter with a fixed destination. Never use a
+customer-provided URL, workspace, order owner or function name as authority.
+
+```ts
+// Business server only. Persist the UUID for retries of this logical message.
+const response = await fetch('http://127.0.0.1:4000/v1/chat', {
+  method: 'POST',
+  redirect: 'error',
+  headers: {
+    authorization: 'Bearer ' + process.env.AXON_INTEGRATION_KEY,
+    'content-type': 'application/json',
+  },
+  body: JSON.stringify({
+    customer: authenticatedCustomer.id,
+    session: supportThread.id,
+    requestId: message.uuid,
+    question: message.text,
+  }),
+})
+if (!response.ok) throw new Error('Support unavailable')
+const { answer, outcome, citations } = await response.json()
+```
+
+The API authenticates the server key before retrieval. No cookie, browser Origin
+or workspace header is accepted. IDs are opaque alphanumeric strings with hyphens
+or underscores up to 80 characters. Questions are limited to 500 characters and
+the body to 4 KiB. The session namespace hashes bot, source, customer and thread.
+A request UUID replays the saved result in that namespace. Changed text with the
+same UUID gets 409. Invalid input gets 400, invalid credentials 401, oversized
+payloads 413 and a busy or limited bot 429. A normal 200 outcome is **answered**
+or **handoff**. Render strings as text. The client owns human routing. A handoff
+does not open a helpdesk ticket. Messages are independent, with transcripts
+grouped for review. There is no refund, payment, notification or fulfillment action.
+
+Each bot pins one published customer-safe document. Retrieval filters both search
+branches by tenant, workspace, document, embedding model, policy metadata and date.
+Publication is checked again before returning evidence. Re-select a new version after
+supersession. Use one short declarative FAQ sentence per Markdown section.
+Local matching is conservative and English-oriented. Multiple relevant passages,
+incomplete quotations, unavailable evidence and unsupported requests go to review.
+This is extractive evidence matching, without a guarantee of semantic entailment.
+Never publish confidential internal procedures as customer-facing FAQs.
+
+### Optional provider pilot
+
+Provider credentials are server-only. They are separate from bot bearer keys.
+No operator key storage UI is enabled. The default **local** mode uses ONNX retrieval
+and extractive answers without hosted inference. The bot mode does not change the
+existing agent provider registry. Leave unrelated agent keys unset for an offline demo.
+
+- `AXON_BOT_MODE=public` enables only the fixed synthetic delivery question and exact
+  public sentence above. The hosted model can select the supplied evidence ID or
+  hand off. It cannot write free-form claims. Only the constant versioned example
+  goes to a provider. Customer text, instructions, policies, identifiers, order data
+  and transcripts stay local. This restriction also applies to OpenAI.
+- Gemini uses `AXON_BOT_GEMINI_KEY`, or the existing `GEMINI_API_KEY` or
+  `GOOGLE_GENERATIVE_AI_API_KEY`. Groq uses `AXON_BOT_GROQ_KEY` or `GROQ_API_KEY`.
+  The defaults are `gemini-3.5-flash-lite` and `openai/gpt-oss-20b` on Groq.
+  A transient failure, timeout or quota can use Groq once. No third attempt.
+  Missing configuration, invalid output or exhausted capacity leave the local
+  quotation available when verified. Check the account tier and set spending
+  limits before enabling either service. A key alone does not establish free access.
+- `AXON_BOT_MODE=openai` selects only `AXON_BOT_OPENAI_KEY` with `gpt-4.1-mini`.
+  This explicit BYO option can incur provider charges. It is never a free-mode fallback.
+  Override a model via `AXON_BOT_GEMINI_MODEL`, `AXON_BOT_GROQ_MODEL` or
+  `AXON_BOT_OPENAI_MODEL`. No destination overrides. Each call has a 4 s deadline,
+  an 800-byte prompt ceiling and 256 output token cap. Six attempts per process
+  per minute include fallback. A 429 starts provider cooldown. Distributed budgets,
+  streaming, live quality evaluation and production adapters remain open.
+
+References include [Google unpaid service terms](https://ai.google.dev/gemini-api/terms),
+[Gemini model](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite),
+[Gemini compatibility](https://ai.google.dev/gemini-api/docs/openai),
+[Groq structured outputs](https://console.groq.com/docs/structured-outputs),
+[Groq limits](https://console.groq.com/docs/rate-limits) and
+[OpenAI model](https://developers.openai.com/api/docs/models/gpt-4.1-mini).
+
+### Usage and verification
+
+The rolling date filter applies to the selected bot and workspace. Each accepted
+turn counts once, including tests, with Integration and Playground broken out.
+Answered plus handed off equals accepted. Failures and provider quota deferrals are
+overlapping flags, including verified local answers after provider issues. Median
+time covers accepted server processing through answer preparation. Bot admission
+allows one in-flight request and 30 accepted messages per rolling minute. Distinct
+busy or rate-limited requests are counted separately, once per scoped request ID.
+Anonymous transport denials and errors before authentication are excluded.
+Recent conversations group the latest 50 accepted messages.
+
+The append-only application path writes source and provider attempt facts on
+`BotTurn` with the answer. No duplicate billing ledger. A fallback is a separate
+attempt. Token fields use provider-reported usage through `@axon/llm`. Total can
+also be derived from two known components. No call means zero. Missing counts,
+missing price cards and pre-metering history remain unavailable for affected
+totals. Provider USD estimates use the existing versioned card at write time for
+known models only. The default Gemini and Groq pilot models have no local rates.
+A future billing export can consume Integration turns by immutable turn ID and
+attempt ordinal, preserving price snapshots. Before production add crash-safe
+reconciliation of attempts before commit, scalable aggregation, retention controls
+and distributed rate limits. There are no subscriptions, invoices or charges here.
+
+Browser verification covered the owner sign-in, policy review and publication,
+bot creation, test chat, one-time key transfer using an isolated clipboard,
+the diner app at 390 px, order and policy responses, missing evidence,
+usage refresh/date filter, rotation rejection and revocation. Old test keys
+were revoked. Live Gemini/Groq calls were skipped because free-tier eligibility
+was unverified. OpenAI remained disabled. Provider tests use controlled responses.
+
+```bash
+pnpm --filter @axon/api test test/integration/bots.test.ts
+pnpm --filter @axon/llm test test/pilot.test.ts
+```
+
+## Local payment demo
+
+Use Node 22+, pnpm 11+, and a local Docker database containing only synthetic data.
+On a fresh checkout follow Quick start through step 4, using
+`pnpm --filter @axon/db migrate:deploy` for the checked-in migrations.
+Confirm both database connections and Redis point to local development services first.
+Keep model provider keys unset. With Postgres and Redis running, use these commands from the root.
+
+```bash
+# Only if the local ONNX weights are missing
+pnpm --filter @axon/knowledge models:prepare
+
+# Index the published seed once, then start the API
+(cd apps/api && AXON_LOCAL_DEMO=1 node --env-file=../../.env --import tsx scripts/index-demo.ts)
+API_HOST=127.0.0.1 AXON_LOCAL_DEMO=1 pnpm --filter @axon/api dev
+# In a second terminal
+pnpm --filter @axon/web exec next dev --hostname 127.0.0.1 --port 3000
+```
+
+Open [localhost](http://localhost:3000/login) using this hostname for the origin check.
+Use the local owner shown on the login page. Acme's synthetic workspace is named
+**production** in the seed. In **Conversations**, open each local demo and select
+**Run investigation**.
+
+1. **Captured payment** checks ORD-2005 and PAY-5005. Expect a failed order, captured
+   payment, three failed delivery attempts and the published recovery excerpt with
+   its document version ID and chunk citation. Confirm settlement before considering replay.
+2. **Failed retry** isolates PAY-7004 on ORD-2004. No webhook was found for that
+   attempt. Review all attempts before drawing an order-wide conclusion.
+   A failed lookup or timeout is reported separately from an empty result.
+
+The opt-in provider is limited to two Acme ticket IDs on a loopback database outside
+production runtime. Its scripted model responses and confidence values are synthetic.
+The investigation reads and local extractive search run through the gateway.
+The index step supplies missing IN/store metadata on the legacy published seed
+and embeds its existing Markdown without changing publication dates. The lookup uses
+the ticket opening timestamp as demo context. The policy is advisory. The application
+stores traces and audit records without sending replies or changing customer records.
+
+### Demo verification
+
+Chromium smoke tests covered sign-in, each case from Conversations, keyboard activation,
+collapsed trace expansion and replay after reload at 1400 px (capture) and 390 px (retry).
+Targeted checks cover provider isolation, owner and queue visibility, cross-workspace
+access, unchanged customer records, grounding, empty results and dependency timeout.
+
+```bash
+pnpm --filter @axon/api test test/demo.test.ts test/integration/shadow-runs.test.ts test/integration/knowledge.test.ts test/integration/knowledge-lifecycle.test.ts
+pnpm --filter @axon/web --filter @axon/agents --filter @axon/knowledge --filter @axon/contracts test
+```
+
+Live model evaluation was not run. The six-query retrieval report measures a separate
+small search corpus and does not establish agent accuracy.
 
 ## Quick start
 
@@ -356,15 +578,11 @@ Proprietary. All rights reserved.
 The portal uses lowercase **axon** branding. Its landing, login, signup, and
 workspace share the purple theme, pixel texture, and shadcn controls. Protected
 pages validate sessions on the server. Signed-in visitors to `/`, `/login`, or
-`/signup` return to `/dashboard`; logout revokes the session and returns home.
+`/signup` return to `/conversations`; logout revokes the session and returns home.
 New registration creates a separate L0 organization, two workspaces, an envelope
 key, an owner membership, and an audited session in one transaction.
 
-Open a conversation and choose **Demo trace** without a provider key. The demo
-is labelled synthetic and does not mutate business records. **Triage** and
-**Investigate** use the configured provider through `@axon/llm`. They record
-model attribution, usage, costs, ordered steps, and read evidence. All agent
-work remains L0, so recommendations never execute business writes.
+Use the local payment demo above for keyless investigation. Outside the two demo tickets, investigation requires a configured provider through `@axon/llm`. The case view also supports manual extractive policy searches.
 
 `pnpm --filter @axon/agents eval` runs the 50-ticket live triage evaluation after
 an LLM provider is configured in `.env`. Missing keys produce an honest blocked

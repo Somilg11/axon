@@ -47,7 +47,9 @@ export function KnowledgeRunForm({
   }
   return (
     <details className="mb-4 rounded-lg border p-3">
-      <summary className="cursor-pointer text-sm">Knowledge evidence trace</summary>
+      <summary className="cursor-pointer text-sm focus-visible:ring-2">
+        Search policy manually
+      </summary>
       <p className="text-muted-foreground my-3 text-xs">
         Prepare cited source excerpts for review. Enter the policy context explicitly. No message is
         sent or action executed.
