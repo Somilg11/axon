@@ -239,3 +239,14 @@
     margin-right: 0 !important;
   }
 }
+
+/* Skeletons and rows share the same scrollport, including its reserved gutter. */
+.workspace-list-scroll {
+  scrollbar-gutter: stable;
+}
+
+/* Radix's injected compensation uses the same specificity as the old reset.
+   Target the root explicitly so later injected rules cannot shrink the page. */
+html:root > body[data-scroll-locked] {
+  margin-right: 0 !important;
+}

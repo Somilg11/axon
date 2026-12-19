@@ -6,7 +6,7 @@ export function BotCharts({ data }: { data: v1.bots.Overview }) {
   const source = (key: 'integration' | 'playground' | 'legacy') =>
     data.daily.reduce((n, row) => n + row[key], 0)
   return (
-    <div className="grid min-w-0 items-start gap-4 [&>*]:min-w-0 xl:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
+    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)] [&>*]:min-w-0">
       <Panel title="Daily activity">
         <DailyActivity rows={data.daily} />
       </Panel>

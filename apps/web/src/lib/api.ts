@@ -1,3 +1,4 @@
+import { apiBase } from './api-config'
 import type { HealthResponse } from '@axon/contracts'
 
 /**
@@ -9,7 +10,6 @@ import type { HealthResponse } from '@axon/contracts'
  * falling through to an error boundary: an unreachable API should still leave
  * a usable shell on screen.
  */
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; status?: number }
 
@@ -18,7 +18,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<ApiResult<T
   const timeout = setTimeout(() => controller.abort(), 5_000)
 
   try {
-    const response = await fetch(`${API_URL}${path}`, {
+    const response = await fetch(`${apiBase()}${path}`, {
       ...init,
       signal: controller.signal,
       headers: { accept: 'application/json', ...init?.headers },

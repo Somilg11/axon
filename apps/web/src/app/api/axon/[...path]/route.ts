@@ -1,12 +1,15 @@
 import { cookies } from 'next/headers'
 import { type NextRequest, NextResponse } from 'next/server'
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'
+import { apiBase, isPortalOrigin } from '@/lib/api-config'
 type Context = { params: Promise<{ path: string[] }> }
 
 /** Same-origin transport for the public API, including authenticated SSE. Authorization remains in Fastify. */
 async function proxy(request: NextRequest, context: Context) {
-  if (request.method !== 'GET' && request.headers.get('origin') !== request.nextUrl.origin)
+  if (
+    request.method !== 'GET' &&
+    !isPortalOrigin(request.headers.get('origin'), request.nextUrl.origin)
+  )
     return new NextResponse('Invalid origin', { status: 403 })
   const path = (await context.params).path.map(encodeURIComponent).join('/')
   const allowed =
@@ -26,13 +29,25 @@ async function proxy(request: NextRequest, context: Context) {
   const workspace = search.get('workspace')
   if (workspace) headers.set('x-axon-workspace', workspace)
   search.delete('workspace')
-  const response = await fetch(`${API}/v1/${path}?${search}`, {
+  const stream = path.endsWith('/events')
+  const response = await fetch(`${apiBase()}/v1/${path}?${search}`, {
     method: request.method,
     headers,
     cache: 'no-store',
-    signal: request.signal,
+    signal: stream
+      ? request.signal
+      : AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]),
+    redirect: 'error',
     ...(request.method === 'POST' ? { body: await request.text() } : {}),
-  })
+  }).catch(() => null)
+  if (!response)
+    return NextResponse.json(
+      { detail: 'The workspace service is temporarily unavailable. Please try again.' },
+      {
+        status: 503,
+        headers: { 'cache-control': 'no-store', 'retry-after': '5' },
+      },
+    )
   return new NextResponse(response.body, {
     status: response.status,
     headers: {

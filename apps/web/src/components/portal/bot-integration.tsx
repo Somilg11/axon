@@ -5,34 +5,12 @@ import type { v1 } from '@axon/contracts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import {
-  Accordion,
-  AccordionItem,
-  AccordionTrigger,
-  AccordionContent,
-} from '@/components/ui/accordion'
+import { IntegrationGuide } from './integration-guide'
 import { useBot } from './bot-workspace'
 import { useSession } from './session'
 import { useData } from './data'
-const example = `// Your authenticated business server, never browser code.
-const response = await fetch("http://127.0.0.1:4000/v1/chat", {
- method: "POST", redirect: "error",
- headers: {
-  "Authorization": "Bearer " + process.env.AXON_INTEGRATION_KEY,
-  "Content-Type": "application/json"
- },
- body: JSON.stringify({
-  customer: authenticatedCustomer.id,
-  session: supportThread.id,
-  requestId: message.uuid,
-  question: message.text
- })
-})
-if (!response.ok) throw new Error("Support unavailable")
-const { answer, outcome, citations } = await response.json()`
-
 /** The one-time secret lives only on this route and is cleared when configuration opens or navigation unmounts it. */
-export function BotIntegration() {
+export function BotIntegration({ endpoint }: { endpoint: string }) {
   const { bot, refresh, secretEpoch } = useBot()
   const { request } = useSession()
   const traffic = useData<v1.bots.Usage>('/bots/usage?days=30')
@@ -82,9 +60,13 @@ export function BotIntegration() {
           Refresh activity
         </Button>
       </section>
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(260px,2fr)]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(240px,2fr)_minmax(0,3fr)]">
         <div data-tour="integration-key">
           <Panel title="Server key">
+            <p className="text-muted-foreground mb-3 text-xs leading-5">
+              Use this key only on your backend. It authorizes chat for this bot, not workspace
+              access.
+            </p>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={bot.prefix ? 'success' : 'outline'}>
                 {bot.prefix ? 'Key active' : bot.revoked ? 'Key revoked' : 'No key issued'}
@@ -115,7 +97,7 @@ export function BotIntegration() {
                   refresh()
                   notify(
                     result.key
-                      ? 'Key issued. Copy it now and keep it on your server.'
+                      ? 'Key issued. Save it as AXON_INTEGRATION_KEY, then use the request example.'
                       : 'Key revoked.',
                   )
                 })
@@ -169,59 +151,11 @@ export function BotIntegration() {
                 </div>
               </div>
             )}
-            <Accordion type="single" collapsible className="border-border mt-4 border-t">
-              <AccordionItem value="request">
-                <AccordionTrigger className="py-3 text-xs">Server request example</AccordionTrigger>
-                <AccordionContent>
-                  <pre className="my-3 overflow-x-auto whitespace-pre text-xs leading-5">
-                    {example}
-                  </pre>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      void action(async () => {
-                        await navigator.clipboard.writeText(example)
-                        notify('Example copied.')
-                      })
-                    }
-                  >
-                    Copy example
-                  </Button>
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
           </Panel>
         </div>
-        <Panel title="Connect your app">
-          <ol className="space-y-4 text-sm leading-6">
-            <li>
-              <strong className="font-medium">1. Store the key on your backend</strong>
-              <p className="text-muted-foreground">
-                Issue a key with password confirmation. Never place it in a browser bundle, URL or
-                public environment variable.
-              </p>
-            </li>
-            <li>
-              <strong className="font-medium">2. Send an authenticated question</strong>
-              <p className="text-muted-foreground">
-                Your server supplies the customer and session mapping. Reuse the message UUID when
-                retrying the same question.
-              </p>
-            </li>
-            <li>
-              <strong className="font-medium">3. Render the outcome in your app</strong>
-              <p className="text-muted-foreground">
-                Display the answer and citation, or route an explicit handoff to your team. Review
-                accepted traffic on this bot’s Usage page.
-              </p>
-            </li>
-          </ol>
-          <p className="border-border text-muted-foreground mt-4 border-t pt-3 text-xs leading-5">
-            Local example · docs/demo.md. Bot requests remain read-only. No refunds, order changes
-            or real customer messages are executed.
-          </p>
-        </Panel>
+        <div className="min-w-0">
+          <IntegrationGuide endpoint={endpoint} botId={bot.id} />
+        </div>
       </div>
     </div>
   )
