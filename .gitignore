@@ -1,0 +1,21 @@
+node_modules/
+.pnpm-store/
+dist/
+build/
+.next/
+.next-dev/
+out/
+coverage/
+*.tsbuildinfo
+.turbo/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+# Prisma's client is generated into node_modules; this is its legacy location.
+packages/db/prisma/generated/
+# packages/contracts/generated/openapi.json is deliberately COMMITTED: the CI
+# drift gate compares a fresh generation against the committed baseline.
+.vercel
+/models/

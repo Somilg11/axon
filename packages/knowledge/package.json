@@ -1,0 +1,29 @@
+{
+  "name": "@axon/knowledge",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "models:prepare": "tsx scripts/prepare-models.ts",
+    "models:check": "node --import tsx scripts/smoke-models.ts"
+  },
+  "dependencies": {
+    "@axon/contracts": "workspace:*",
+    "@axon/core": "workspace:*",
+    "@huggingface/transformers": "^4.3.2",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8"
+  }
+}

@@ -1,0 +1,132 @@
+'use client'
+
+import { AlertCircle, RefreshCw } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Panel } from '@axon/ui'
+import { Skeleton } from '@/components/ui/skeleton'
+
+export function DataError({ message, retry }: { message: string; retry?: () => void }) {
+  return (
+    <Alert variant="destructive" className="mb-4">
+      <AlertCircle />
+      <AlertTitle>Couldn&apos;t load this view</AlertTitle>
+      <AlertDescription>
+        <p>{message}</p>
+        {retry && (
+          <Button variant="outline" size="sm" onClick={retry} className="mt-3">
+            <RefreshCw />
+            Try again
+          </Button>
+        )}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+export function DashboardSkeleton() {
+  return (
+    <div role="status" aria-label="Loading dashboard" className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-[94px]" />
+        ))}
+      </div>
+      <Skeleton className="h-[78px]" />
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
+        <Skeleton className="h-[350px]" />
+        <Skeleton className="h-[350px]" />
+      </div>
+      <Skeleton className="h-[162px]" />
+      <Skeleton className="h-64" />
+    </div>
+  )
+}
+
+export function ListSkeleton({ rows = 6, rowHeight = 68 }: { rows?: number; rowHeight?: number }) {
+  return (
+    <div
+      className="space-y-0 p-0"
+      style={{ minHeight: rows * rowHeight }}
+      role="status"
+      aria-label="Loading view"
+    >
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton
+          key={i}
+          className="border-border w-full rounded-none border-b"
+          style={{ height: rowHeight }}
+        />
+      ))}
+    </div>
+  )
+}
+
+export function UsageSkeleton() {
+  return (
+    <div role="status" aria-label="Loading bot usage" className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-[114px]" />
+        ))}
+      </div>
+      <Panel title="Daily outcomes">
+        <Skeleton className="mb-3 h-[68px] sm:h-10" />
+        <Skeleton className="h-[224px]" />
+        <Skeleton className="mt-3 h-4 w-36" />
+      </Panel>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Traffic and reliability">
+          <Skeleton className="h-[220px]" />
+        </Panel>
+        <Panel title="Provider usage">
+          <Skeleton className="h-[220px]" />
+        </Panel>
+      </div>
+      <Skeleton className="h-10" />
+      <Skeleton className="h-[104px]" />
+    </div>
+  )
+}
+export function IdentitySkeleton() {
+  return (
+    <section
+      role="status"
+      aria-label="Loading identity"
+      className="flex h-[216px] flex-col items-center justify-center gap-2 py-4"
+    >
+      <Skeleton className="mb-2 size-20 rounded-full" />
+      <Skeleton className="h-7 w-36" />
+      <Skeleton className="h-5 w-44" />
+      <Skeleton className="mt-1 h-5 w-24" />
+    </section>
+  )
+}
+export function ProfileStatsSkeleton() {
+  return (
+    <div role="status" aria-label="Loading workspace activity" className="space-y-3">
+      <div className="surface divide-border grid divide-y sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div className="px-5 py-4" key={i}>
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="mt-2 h-7 w-12" />
+          </div>
+        ))}
+      </div>
+      <Skeleton className="h-[316px]" />
+    </div>
+  )
+}
+export function BotCardsSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading bots"
+      className="grid min-h-[240px] gap-4 sm:grid-cols-2 xl:grid-cols-3"
+    >
+      {Array.from({ length: 3 }, (_, i) => (
+        <Skeleton key={i} className="h-[240px]" />
+      ))}
+    </div>
+  )
+}

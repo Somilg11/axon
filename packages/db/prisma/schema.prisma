@@ -1,0 +1,1084 @@
+// AXON data model — Phase 0 slice of docs/axon.md §18.
+//
+// Rules that hold for every table here and every table added later:
+//   * Every tenant-scoped row carries `organizationId` AND `workspaceId`.
+//     Postgres RLS lands in Phase 2 as the backstop; the application filter is
+//     never the only defence (§8.5).
+//   * Money is an integer count of minor units (paise). Never a float, never a
+//     Decimal that a careless `Number()` can round.
+//   * External-system identifiers are stored separately from AXON ids, and are
+//     unique per workspace — two tenants may legitimately both have "ORD-1".
+//   * `updatedAt` everywhere. Append-only tables (audit, ledger) get no update.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  /// The APPLICATION role. Subject to row-level security: it sees nothing
+  /// unless the transaction has set `app.organization_id`.
+  url        = env("DATABASE_URL")
+  /// The OWNER role, used for migrations and seeds. Superuser, so it bypasses
+  /// RLS — which is what lets DDL and fixtures work at all. Never used to serve
+  /// a request.
+  directUrl  = env("DIRECT_DATABASE_URL")
+  extensions = [vector, pg_trgm, citext, pgcrypto]
+}
+
+// ─── Tenancy (§8.1) ─────────────────────────────────────────────────────────
+
+enum DataRegion {
+  IN
+  EU
+  US
+}
+
+enum OrganizationStatus {
+  PROVISIONING
+  ONBOARDING
+  ACTIVE
+  SUSPENDED
+  DELETION_REQUESTED
+}
+
+model Organization {
+  id              String             @id
+  name            String
+  legalName       String?
+  country         String             @default("IN")
+  // Residency pins the DB shard, the object store, the queue, AND the LLM
+  // provider region. Immutable after creation without a migration (§8.5).
+  dataRegion      DataRegion         @default(IN)
+  status          OrganizationStatus @default(PROVISIONING)
+  // Autonomy is earned per category; this is the hard ceiling nothing exceeds.
+  autonomyCeiling Int                @default(0)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  workspaces    Workspace[]
+  memberships   Membership[]
+  encryptionKey TenantEncryptionKey?
+
+  @@map("organizations")
+}
+
+enum WorkspaceEnvironment {
+  PRODUCTION
+  STAGING
+  SANDBOX
+}
+
+model Workspace {
+  id             String               @id
+  organizationId String
+  name           String
+  environment    WorkspaceEnvironment @default(PRODUCTION)
+  settings       Json                 @default("{}")
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  teams              Team[]
+  queues             Queue[]
+  memberships        Membership[]
+  apiKeys            ApiKey[]
+  customers          Customer[]
+  conversations      Conversation[]
+  orders             Order[]
+  payments           Payment[]
+  refunds            Refund[]
+  shipments          Shipment[]
+  subscriptions      Subscription[]
+  transactions       Transaction[]
+  knowledgeDocuments KnowledgeDocument[]
+  idempotencyKeys    IdempotencyKey[]
+  toolCalls          ToolCall[]
+  bots               SupportBot[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@map("workspaces")
+}
+
+// ─── Identity, membership, and access (§8) ──────────────────────────────────
+
+/// Sub-group inside a workspace. Owns queues.
+model Team {
+  id             String   @id
+  organizationId String
+  workspaceId    String
+  name           String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  queues    Queue[]
+
+  @@unique([workspaceId, name])
+  @@index([organizationId])
+  @@map("teams")
+}
+
+/// A work queue. Visibility and approval authority are scoped through these.
+model Queue {
+  id             String   @id
+  organizationId String
+  workspaceId    String
+  teamId         String?
+  name           String
+  routing        Json     @default("{}")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  team          Team?          @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  memberships   Membership[]
+  conversations Conversation[]
+
+  @@unique([workspaceId, name])
+  @@index([organizationId])
+  @@map("queues")
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+/// A person.
+///
+/// Deliberately NOT tenant-scoped: one human may belong to several
+/// organizations, and duplicating them per tenant means a password reset in one
+/// place silently leaves the other accessible. Tenancy lives on `Membership`.
+/// This is also why `users` carries no `organizationId` and is exempt from RLS.
+model User {
+  id           String     @id
+  /// citext: email is case-insensitive in practice, and a lookup that lowercases
+  /// its input against a case-sensitive column silently locks out anyone whose
+  /// address was stored with a capital letter.
+  email        String     @unique @db.Citext
+  name         String?
+  passwordHash String?
+  status       UserStatus @default(INVITED)
+
+  /// TOTP secret, encrypted under the tenant data key — never stored in clear.
+  totpSecretEncrypted String?
+  totpEnrolledAt      DateTime?
+  /// Last accepted time step. A code may not be presented twice (§crypto/totp).
+  totpLastCounter     Int?
+
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  memberships   Membership[]
+  sessions      Session[]
+  createdKeys   ApiKey[]
+  conversations Conversation[]
+
+  @@index([status])
+  @@map("users")
+}
+
+enum Role {
+  ORG_OWNER
+  ORG_ADMIN
+  BILLING_MANAGER
+  WORKSPACE_ADMIN
+  AUTOMATION_ENGINEER
+  SUPPORT_LEAD
+  SUPPORT_AGENT
+  KNOWLEDGE_MANAGER
+  QA_REVIEWER
+  ANALYST
+  DEVELOPER
+  VIEWER
+}
+
+/// Binds a user to a scope with a role.
+///
+/// `workspaceId` and `queueId` are nullable so one row can express
+/// "admin of the whole organization", "lead of one workspace", or "agent on one
+/// queue" without three tables.
+///
+/// The two attributes at the bottom are cross-cutting, NOT roles (§8.2). A
+/// support lead with a ₹100,000 cap and one with ₹10,000 hold the same role and
+/// different authority — RBAC answers *who*, the numeric attribute answers
+/// *how much*, and collapsing them into role names produces `SUPPORT_LEAD_TIER_3`.
+model Membership {
+  id             String  @id
+  userId         String
+  organizationId String
+  workspaceId    String?
+  queueId        String?
+  role           Role
+
+  /// Largest refund this person may approve, in minor units. Null = no authority.
+  approvalCapMinor Int?
+  /// May view unredacted customer data. Every unmask is audited (§9.3).
+  piiAccess        Boolean @default(false)
+
+  invitedById String?
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workspace    Workspace?   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  queue        Queue?       @relation(fields: [queueId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId, workspaceId, queueId, role])
+  @@index([organizationId, userId])
+  @@index([workspaceId])
+  @@map("memberships")
+}
+
+/// A logged-in device.
+///
+/// Two expiries, not one (§8.6): `idleExpiresAt` slides forward on activity so
+/// an active user is not logged out mid-task, while `absoluteExpiresAt` never
+/// moves — a stolen session token cannot be kept alive indefinitely by using it.
+model Session {
+  id        String @id
+  userId    String
+  tokenHash String @unique
+
+  /// The tenant this session is acting within. Switching organizations mints a
+  /// new session rather than mutating this one, so an audit trail cannot show a
+  /// single session acting across two tenants.
+  organizationId String?
+
+  ipAddress String?
+  userAgent String?
+
+  /// Set once MFA is satisfied. Absent means the session is half-authenticated
+  /// and may do nothing but complete the challenge.
+  mfaVerifiedAt DateTime?
+  /// Last re-authentication, for privileged actions (§8.6).
+  reauthedAt    DateTime?
+
+  idleExpiresAt     DateTime
+  absoluteExpiresAt DateTime
+  lastSeenAt        DateTime  @default(now())
+  revokedAt         DateTime?
+  revokedReason     String?
+  createdAt         DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([idleExpiresAt])
+  @@map("sessions")
+}
+
+/// Machine credential, workspace-scoped (§8.6).
+model ApiKey {
+  id             String   @id
+  organizationId String
+  workspaceId    String
+  name           String
+  /// Stored plainly so a user can recognise a key in a list; the rest is hashed.
+  prefix         String
+  tokenHash      String   @unique
+  last4          String
+  scopes         String[]
+  environment    String   @default("test")
+
+  createdById String?
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, revokedAt])
+  @@index([prefix])
+  @@index([organizationId])
+  @@map("api_keys")
+}
+
+/// The tenant's data key, wrapped by the master key (§8.5 layer 3).
+///
+/// Destroying this row crypto-shreds every ciphertext belonging to the tenant,
+/// including in backups where physical deletion is impractical. `destroyedAt`
+/// records that it happened; the wrapped key is blanked, not the row, so a
+/// deletion certificate has something to point at.
+model TenantEncryptionKey {
+  organizationId String    @id
+  wrappedKey     String
+  masterKeyId    String
+  rotatedAt      DateTime?
+  destroyedAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_encryption_keys")
+}
+
+// ─── Customers and conversations (§18) ──────────────────────────────────────
+
+model Customer {
+  id             String   @id
+  organizationId String
+  workspaceId    String
+  externalRef    String?
+  // Email is stored hashed for lookup plus encrypted for display. Phase 2
+  // wires the per-tenant DEK; Phase 0 keeps the columns so no migration later.
+  emailHash      String?
+  email          String?
+  name           String?
+  // VIP is a HARD STOP input, never a scoring nudge (§7.4).
+  vip            Boolean  @default(false)
+  attributes     Json     @default("{}")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+  orders        Order[]
+  subscriptions Subscription[]
+
+  @@unique([workspaceId, externalRef])
+  @@index([workspaceId, emailHash])
+  @@index([organizationId])
+  @@map("customers")
+}
+
+enum ChannelType {
+  WEB_CHAT
+  EMAIL
+  FRESHDESK
+  ZENDESK
+  API
+}
+
+enum ConversationStatus {
+  OPEN
+  PENDING
+  AWAITING_CUSTOMER
+  RESOLVED
+  CLOSED
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+model Conversation {
+  id               String             @id
+  organizationId   String
+  workspaceId      String
+  customerId       String?
+  channel          ChannelType
+  externalTicketId String?
+  subject          String?
+  status           ConversationStatus @default(OPEN)
+  priority         Priority           @default(NORMAL)
+  /// Authority flows through the queue: a lead's power over a ticket comes from
+  /// leading the queue it sits in, not from a column on the ticket (§8.4).
+  queueId          String?
+  assigneeId       String?
+  slaDueAt         DateTime?
+  openedAt         DateTime           @default(now())
+  closedAt         DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customer  Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  queue     Queue?    @relation(fields: [queueId], references: [id], onDelete: SetNull)
+  assignee  User?     @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  messages  Message[]
+  runs      Run[]
+
+  @@unique([workspaceId, channel, externalTicketId])
+  @@index([queueId, status])
+  @@index([assigneeId, status])
+  @@index([workspaceId, status, openedAt])
+  @@index([organizationId])
+  @@map("conversations")
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+  INTERNAL
+}
+
+enum AuthorType {
+  CUSTOMER
+  HUMAN_AGENT
+  AGENT
+  SYSTEM
+}
+
+model Message {
+  id             String           @id
+  organizationId String
+  workspaceId    String
+  conversationId String
+  direction      MessageDirection
+  authorType     AuthorType
+  authorId       String?
+  // `body` is the verbatim customer text — hostile input, always wrapped as
+  // data before it reaches a prompt (§5.5). `redactedBody` is what analysts,
+  // logs, and exports see without `pii_reader`.
+  body           String
+  redactedBody   String?
+  attachments    Json             @default("[]")
+  sentAt         DateTime         @default(now())
+  createdAt      DateTime         @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, sentAt])
+  @@index([organizationId])
+  @@map("messages")
+}
+
+// ─── The world the agent operates on (§22 Phase 1) ──────────────────────────
+
+enum OrderStatus {
+  CREATED
+  PAYMENT_PENDING
+  PAYMENT_FAILED
+  CONFIRMED
+  PACKED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+model Order {
+  id             String      @id
+  organizationId String
+  workspaceId    String
+  customerId     String
+  externalRef    String
+  status         OrderStatus @default(CREATED)
+  // Integer minor units. ₹4,999.00 → 499900.
+  amountMinor    Int
+  currency       String      @default("INR")
+  itemsJson      Json        @default("[]")
+  digitalGoods   Boolean     @default(false)
+  placedAt       DateTime    @default(now())
+  deliveredAt    DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customer  Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  payments  Payment[]
+  refunds   Refund[]
+  shipments Shipment[]
+
+  @@unique([workspaceId, externalRef])
+  @@index([workspaceId, status])
+  @@index([customerId])
+  @@index([organizationId])
+  @@map("orders")
+}
+
+enum PaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+model Payment {
+  id             String        @id
+  organizationId String
+  workspaceId    String
+  orderId        String
+  externalRef    String
+  status         PaymentStatus @default(CREATED)
+  amountMinor    Int
+  currency       String        @default("INR")
+  method         String?
+  // Card data never enters a prompt or a log — last four only (§13.1).
+  cardLast4      String?
+  capturedAt     DateTime?
+  failureReason  String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  workspace    Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  order        Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  refunds      Refund[]
+  webhooks     WebhookDelivery[]
+  transactions Transaction[]
+
+  @@unique([workspaceId, externalRef])
+  @@index([workspaceId, status])
+  @@index([orderId])
+  @@index([organizationId])
+  @@map("payments")
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  DELIVERED
+  FAILED
+  ABANDONED
+}
+
+/// Inbound payment-provider webhooks. The canonical Phase 0 failure fixture:
+/// payment CAPTURED, webhook never delivered, order stuck at PAYMENT_FAILED —
+/// the reference scenario of docs/axon.md §23.1.
+model WebhookDelivery {
+  id             String                @id
+  organizationId String
+  workspaceId    String
+  paymentId      String
+  event          String
+  status         WebhookDeliveryStatus @default(PENDING)
+  attempts       Int                   @default(0)
+  lastError      String?
+  lastAttemptAt  DateTime?
+  deliveredAt    DateTime?
+  payload        Json                  @default("{}")
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, status])
+  @@index([organizationId])
+  @@map("webhook_deliveries")
+}
+
+enum RefundStatus {
+  REQUESTED
+  PROCESSING
+  PROCESSED
+  FAILED
+  VOIDED
+}
+
+model Refund {
+  id             String       @id
+  organizationId String
+  workspaceId    String
+  orderId        String
+  paymentId      String
+  status         RefundStatus @default(REQUESTED)
+  amountMinor    Int
+  currency       String       @default("INR")
+  reason         String?
+  // Set when a refund is issued by an agent — the compensation path needs to
+  // know which writes were autonomous (§4.1).
+  issuedByRunId  String?
+  // Idempotency key derived from (run_id, payment_id). A retry cannot
+  // double-refund (§3.3).
+  idempotencyKey String?
+  processedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  payment   Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, idempotencyKey])
+  @@index([workspaceId, status])
+  @@index([organizationId])
+  @@map("refunds")
+}
+
+// ─── Money movement, fulfilment, and entitlements ───────────────────────────
+
+enum TransactionType {
+  AUTHORIZE
+  CAPTURE
+  REFUND
+  CHARGEBACK
+  ADJUSTMENT
+}
+
+/// Append-only ledger of money movement against a payment.
+///
+/// `Payment.status` is a *projection* — convenient, and what most callers read.
+/// This table is the record it is derived from. The distinction matters for the
+/// question the investigation agent actually has to answer: not "was this
+/// refunded" but "how much of it, when, and by which attempt". A status column
+/// cannot answer that; two partial refunds and a chargeback collapse into one
+/// enum value and the history is gone.
+model Transaction {
+  id             String          @id
+  organizationId String
+  workspaceId    String
+  paymentId      String
+  type           TransactionType
+  /// Signed: captures are positive, refunds and chargebacks negative. Summing
+  /// the column gives the net position without a CASE expression.
+  amountMinor    Int
+  currency       String          @default("INR")
+  externalRef    String?
+  /// Set when an agent caused this movement, so compensation can find its own
+  /// writes without guessing (§4.1).
+  runId          String?
+  metadata       Json            @default("{}")
+  occurredAt     DateTime        @default(now())
+  createdAt      DateTime        @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  payment   Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, occurredAt])
+  @@index([workspaceId, type])
+  @@index([organizationId])
+  @@map("transactions")
+}
+
+enum ShipmentStatus {
+  PENDING
+  PICKED_UP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED
+  RETURNED
+}
+
+model Shipment {
+  id               String         @id
+  organizationId   String
+  workspaceId      String
+  orderId          String
+  carrier          String
+  trackingRef      String?
+  status           ShipmentStatus @default(PENDING)
+  shippedAt        DateTime?
+  deliveredAt      DateTime?
+  /// Last time the carrier reported anything. A shipment IN_TRANSIT whose last
+  /// checkpoint is nine days old is the "where is my order" ticket, and it is
+  /// invisible if you only look at `status`.
+  lastCheckpointAt DateTime?
+  expectedBy       DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, carrier, trackingRef])
+  @@index([workspaceId, status])
+  @@index([orderId])
+  @@index([organizationId])
+  @@map("shipments")
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  PAUSED
+  CANCELLED
+  EXPIRED
+}
+
+model Subscription {
+  id                 String             @id
+  organizationId     String
+  workspaceId        String
+  customerId         String
+  plan               String
+  status             SubscriptionStatus @default(TRIALING)
+  amountMinor        Int
+  currency           String             @default("INR")
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  /// Cancel at period end rather than immediately — the distinction customers
+  /// care about, and the one a naive "cancel" tool destroys.
+  cancelAtPeriodEnd  Boolean            @default(false)
+  cancelledAt        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customer  Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+  @@index([customerId])
+  @@index([organizationId])
+  @@map("subscriptions")
+}
+
+enum KnowledgeDocumentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+/// Policy and help-centre source documents.
+///
+/// Phase 1 stores them and nothing more — no chunking, no embeddings, no
+/// retrieval. Phase 7 adds `kb_chunks`, `kb_constraints`, and hybrid search on
+/// top. What matters now is `effectiveFrom`/`effectiveTo`: a refund must be
+/// judged against the policy in force on the ORDER date, not today's (§6), and
+/// retrofitting effective dating onto a corpus is far worse than carrying two
+/// nullable columns from the start.
+model KnowledgeDocument {
+  id             String                  @id
+  organizationId String
+  workspaceId    String
+  title          String
+  sourceType     String                  @default("markdown")
+  sourceRef      String?
+  content        String
+  /// Content hash, so a re-sync that changes nothing does not create a version.
+  checksum       String
+  status         KnowledgeDocumentStatus @default(DRAFT)
+  effectiveFrom  DateTime?
+  effectiveTo    DateTime?
+  metadata       Json                    @default("{}")
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  chunks      KnowledgeChunk[]
+  constraints KnowledgeConstraint[]
+
+  @@unique([workspaceId, sourceType, sourceRef])
+  @@unique([id, organizationId, workspaceId])
+  @@index([workspaceId, status])
+  @@index([organizationId])
+  @@map("knowledge_documents")
+}
+
+/// Partitioned by workspace. Vector and lexical indexes exist only on each workspace partition (§6).
+model KnowledgeChunk {
+  id             String
+  organizationId String
+  workspaceId    String
+  documentId     String
+  ordinal        Int
+  heading        String
+  content        String
+  tokens         Int
+  jurisdiction   String
+  productLine    String
+  embeddingModel String
+  embedding      Unsupported("vector(384)")
+  search         Unsupported("tsvector")?
+  createdAt      DateTime                   @default(now())
+  updatedAt      DateTime                   @updatedAt
+
+  document KnowledgeDocument @relation(fields: [documentId, organizationId, workspaceId], references: [id, organizationId, workspaceId], onDelete: Cascade)
+
+  @@id([workspaceId, id])
+  @@unique([workspaceId, documentId, ordinal])
+  @@index([organizationId])
+  @@map("kb_chunks")
+}
+
+model KnowledgeConstraint {
+  id             String   @id
+  organizationId String
+  workspaceId    String
+  documentId     String
+  key            String
+  value          Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  document KnowledgeDocument @relation(fields: [documentId, organizationId, workspaceId], references: [id, organizationId, workspaceId], onDelete: Cascade)
+
+  @@unique([documentId, key])
+  @@index([organizationId])
+  @@index([workspaceId])
+  @@map("kb_constraints")
+}
+
+// ─── Idempotency (§21) ──────────────────────────────────────────────────────
+
+enum IdempotencyStatus {
+  IN_FLIGHT
+  COMPLETED
+}
+
+/// Records the outcome of every creating or charging POST, keyed by the
+/// caller's `Idempotency-Key`.
+///
+/// Three properties, each of which exists because of a specific failure:
+///
+///  * **`requestHash`** — the same key with a *different* body is a caller bug
+///    (a reused key, or a retry that mutated its payload). Returning the first
+///    response would silently drop the second request, so it is rejected.
+///  * **`IN_FLIGHT`** — inserted before the work runs. A concurrent duplicate
+///    hits the unique constraint and is told to retry rather than executing a
+///    second refund in parallel. Without this row, idempotency only protects
+///    against *sequential* retries, which is not the case that hurts.
+///  * **`expiresAt`** — keys are retained long enough to cover any sane retry
+///    window, then swept. This table would otherwise grow forever.
+model IdempotencyKey {
+  id             String            @id
+  organizationId String
+  /// Recorded for context, not for scoping. Idempotency is an ORGANIZATION
+  /// concern: the caller does not choose the scope, and a workspace supplied by
+  /// the caller would be a scope the caller controls — which is not a scope.
+  workspaceId    String?
+  key            String
+  /// Method + path, so the same key on a different endpoint is a different
+  /// operation rather than a false hit.
+  endpoint       String
+  requestHash    String
+  status         IdempotencyStatus @default(IN_FLIGHT)
+  responseStatus Int?
+  responseBody   Json?
+  resourceId     String?
+  createdAt      DateTime          @default(now())
+  completedAt    DateTime?
+  expiresAt      DateTime
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, endpoint, key])
+  @@index([expiresAt])
+  @@index([organizationId])
+  @@map("idempotency_keys")
+}
+
+// ─── MCP tool calls (§5, §18) ───────────────────────────────────────────────
+
+enum ToolCallStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  DENIED
+  COMPENSATED
+}
+
+enum PolicyDecision {
+  ALLOW
+  DENY
+  REQUIRE_APPROVAL
+}
+
+/// Every call through the MCP gateway, permitted or refused.
+///
+/// This table does four jobs at once, which is why it is worth its width:
+///
+///   * **Idempotency.** A replayed key returns the stored result rather than
+///     executing again. Durable rather than in Redis, because "did this refund
+///     already happen" must survive a cache eviction.
+///   * **Rate limiting.** Per-run, per-customer-day, and per-tenant-hour counts
+///     come from here. Slower than Redis and correct across restarts — the
+///     limits that matter are the ones bounding money movement, and those must
+///     not reset because a process died.
+///   * **Forensics.** The Run Explorer replays from these rows (§10.2).
+///   * **Compensation.** A failed run walks its own calls backwards, which
+///     needs a durable, ordered record of what it did.
+///
+/// Arguments and results are stored REDACTED. An audit trail holding a
+/// customer's card number is a liability, not evidence (§13.2).
+model ToolCall {
+  id             String         @id
+  organizationId String
+  workspaceId    String
+  runId          String?
+  stepId         String?
+  tool           String
+  toolVersion    Int
+  argsRedacted   Json           @default("{}")
+  resultRedacted Json?
+  /// Derived from (run, step, tool, canonical args). Unique per workspace.
+  idempotencyKey String?
+  policyDecision PolicyDecision @default(ALLOW)
+  /// The constraint or policy rule that decided, when one did.
+  ruleId         String?
+  status         ToolCallStatus @default(PENDING)
+  errorCode      String?
+  errorMessage   String?
+  latencyMs      Int?
+  /// The tool call that undid this one.
+  compensatedBy  String?
+  /// Which customer this touched, for per-customer rate limits.
+  customerId     String?
+  actorType      String
+  actorId        String?
+  agentRole      String
+  requestId      String?
+  createdAt      DateTime       @default(now())
+  completedAt    DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, idempotencyKey])
+  @@index([runId, createdAt])
+  @@index([workspaceId, tool, createdAt])
+  @@index([workspaceId, customerId, createdAt])
+  @@index([organizationId])
+  @@map("tool_calls")
+}
+
+// ─── Audit (§13.6) ──────────────────────────────────────────────────────────
+
+enum ActorType {
+  USER
+  API_KEY
+  AGENT
+  SYSTEM
+}
+
+/// Append-only and hash-chained. `prevHash`/`hash` make tampering detectable:
+/// altering row N invalidates every row after it. A missing audit row for a
+/// write tool call is a SEV1 (§14.1).
+model AuditLog {
+  id             String    @id
+  organizationId String?
+  workspaceId    String?
+  actorType      ActorType
+  actorId        String?
+  action         String
+  targetType     String?
+  targetId       String?
+  before         Json?
+  after          Json?
+  policyRuleId   String?
+  requestId      String?
+  ip             String?
+  userAgent      String?
+  prevHash       String?
+  hash           String
+  createdAt      DateTime  @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([targetType, targetId])
+  @@map("audit_logs")
+}
+
+/// Shadow runs never authorize a business write. Phase 8 owns execution (§4.1).
+model Run {
+  id                 String       @id
+  organizationId     String
+  workspaceId        String
+  conversationId     String
+  mode               String
+  status             String       @default("RUNNING")
+  autonomyLevel      Int          @default(0)
+  category           String?
+  rootCause          String?
+  confidence         Float?
+  injectionSuspected Boolean      @default(false)
+  promptVersion      String?
+  summary            String?
+  tokenCount         Int          @default(0)
+  costCredits        Float        @default(0)
+  createdAt          DateTime     @default(now())
+  completedAt        DateTime?
+  conversation       Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  steps              RunStep[]
+  evidence           Evidence[]
+
+  @@index([organizationId, workspaceId, createdAt])
+  @@index([organizationId, conversationId])
+  @@map("runs")
+}
+
+/// Sequence is allocated under a row lock; reconnects replay this durable order (§9.3).
+model RunStep {
+  id             String     @id
+  organizationId String
+  workspaceId    String
+  runId          String
+  sequence       Int
+  kind           String
+  status         String     @default("STARTED")
+  inputHash      String
+  input          Json
+  output         Json       @default("{}")
+  promptVersion  String?
+  provider       String?
+  model          String?
+  modelVersion   String?
+  inputTokens    Int        @default(0)
+  outputTokens   Int        @default(0)
+  costCredits    Float      @default(0)
+  latencyMs      Int        @default(0)
+  startedAt      DateTime   @default(now())
+  completedAt    DateTime?
+  run            Run        @relation(fields: [runId], references: [id], onDelete: Cascade)
+  evidence       Evidence[]
+
+  @@unique([runId, sequence])
+  @@index([organizationId, runId])
+  @@map("run_steps")
+}
+
+model Evidence {
+  id             String   @id
+  organizationId String
+  workspaceId    String
+  runId          String
+  stepId         String
+  tool           String
+  args           Json
+  result         Json
+  createdAt      DateTime @default(now())
+  run            Run      @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step           RunStep  @relation(fields: [stepId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, runId])
+  @@map("evidence")
+}
+
+model SupportBot {
+  id             String    @id
+  organizationId String
+  workspaceId    String
+  name           String
+  instruction    String
+  documentId     String
+  tokenHash      String?   @unique
+  prefix         String?
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  turns          BotTurn[]
+
+  @@unique([id, organizationId, workspaceId])
+  @@index([organizationId, workspaceId])
+  @@map("support_bots")
+}
+
+model BotTurn {
+  id             String     @id
+  organizationId String
+  workspaceId    String
+  botId          String
+  sessionHash    String
+  requestId      String
+  source         String?
+  attempts       Json?
+  limited        Boolean    @default(false)
+  fingerprint    String
+  question       String
+  result         Json
+  latencyMs      Int
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  bot            SupportBot @relation(fields: [botId, organizationId, workspaceId], references: [id, organizationId, workspaceId], onDelete: Cascade)
+
+  @@unique([botId, sessionHash, requestId])
+  @@index([organizationId, workspaceId, botId, createdAt])
+  @@map("bot_turns")
+}

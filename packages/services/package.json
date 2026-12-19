@@ -1,0 +1,28 @@
+{
+  "name": "@axon/services",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@axon/knowledge": "workspace:*",
+    "@axon/contracts": "workspace:*",
+    "@axon/core": "workspace:*",
+    "@axon/db": "workspace:*",
+    "@axon/domain": "workspace:*",
+    "@axon/auth": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8"
+  }
+}

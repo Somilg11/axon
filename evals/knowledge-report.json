@@ -1,0 +1,53 @@
+{
+  "status": "evaluated",
+  "embeddingModel": "Xenova/all-MiniLM-L6-v2@759c3cd2b7fe7e93933ad23c4c9181b7396442a2ed746ec7c1d46192c469c46e",
+  "rerankerModel": "Xenova/ms-marco-MiniLM-L-6-v2@c623d0bcb99f4622beb413eaef00cfbe5db20df9f1dd982da4b4f26022881870",
+  "threshold": 0.02,
+  "datasetSize": 6,
+  "passed": true,
+  "limitation": "Small synthetic retrieval regression corpus. This does not establish production answer quality or confidence calibration.",
+  "results": [
+    {
+      "id": "paraphrase",
+      "passed": true,
+      "topSource": "refund-v1",
+      "score": 0.9494215596409843,
+      "grounded": true
+    },
+    {
+      "id": "sku",
+      "passed": true,
+      "topSource": "sku-cable",
+      "score": 0.9998869179816633,
+      "grounded": true
+    },
+    {
+      "id": "error-code",
+      "passed": true,
+      "topSource": "webhook-recovery",
+      "score": 0.9966209958346266,
+      "grounded": true
+    },
+    {
+      "id": "old-policy",
+      "passed": true,
+      "topSource": "refund-v1",
+      "score": 0.029346059776170805,
+      "grounded": true
+    },
+    {
+      "id": "new-policy",
+      "passed": true,
+      "topSource": "refund-v2",
+      "score": 0.027220428915874777,
+      "grounded": true
+    },
+    {
+      "id": "unanswerable",
+      "passed": true,
+      "topSource": null,
+      "score": null,
+      "grounded": false
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+node_modules
+dist
+.next
+.turbo
+coverage
+pnpm-lock.yaml
+packages/db/prisma/generated
+packages/contracts/generated
+# The specification and plan are authored documents, not generated code.
+# Prettier reflows markdown tables, which produces noisy diffs on every edit.
+docs/

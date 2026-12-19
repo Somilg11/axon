@@ -1,0 +1,241 @@
+@import 'tailwindcss';
+@source '../../../../packages/ui/src';
+@import 'tw-animate-css';
+@font-face {
+  font-family: 'AXON Geist';
+  src: url('/fonts/geist-latin.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: 'AXON Serif';
+  src: url('/fonts/instrument-serif-latin.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'AXON Serif';
+  src: url('/fonts/instrument-serif-italic-latin.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 400;
+  font-style: italic;
+}
+
+/**
+ * AXON design tokens — Linear-inspired (linear.app).
+ *
+ * What is actually being borrowed, and why each one matters:
+ *   · Dark-first. The product is an operations console people keep open all
+ *     day; light mode exists but dark is the default surface.
+ *   · Near-black, never pure black (#08090a). Pure black against white text is
+ *     a halation nightmare on OLED and reads as cheap.
+ *   · Elevation by BORDER, not by shadow. Surfaces separate with a 1px hairline
+ *     at ~8% white. Heavy shadows are the fastest way to look un-Linear.
+ *   · One accent (indigo #5e6ad2), used sparingly. Status colours carry meaning
+ *     and are never decorative — in a trace UI, colour is data.
+ *   · Small radii (6–8px), compact 13–14px type, tight line height.
+ *   · Motion is fast (120–160ms) and eased-out. Nothing bounces.
+ */
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* Light — the secondary surface, still designed rather than defaulted. */
+  --background: oklch(0.99 0 0);
+  --foreground: oklch(0.21 0.006 285);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.006 285);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.006 285);
+  --primary: oklch(0.52 0.16 279);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.96 0.002 285);
+  --secondary-foreground: oklch(0.28 0.006 285);
+  --muted: oklch(0.96 0.002 285);
+  --muted-foreground: oklch(0.53 0.008 285);
+  --accent: oklch(0.96 0.002 285);
+  --accent-foreground: oklch(0.28 0.006 285);
+  --destructive: oklch(0.58 0.21 27);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.91 0.003 285);
+  --input: oklch(0.91 0.003 285);
+  --ring: oklch(0.52 0.16 279);
+
+  --success: oklch(0.63 0.15 155);
+  --warning: oklch(0.73 0.16 75);
+  --info: oklch(0.62 0.14 245);
+
+  --radius: 0.5rem;
+}
+
+.dark {
+  /* #08090a — Linear's canvas. Everything else is layered off it. */
+  --background: #09090b;
+  --foreground: oklch(0.97 0.002 260);
+  --card: #101013;
+  --card-foreground: oklch(0.97 0.002 260);
+  --popover: #151518;
+  --popover-foreground: oklch(0.97 0.002 260);
+  --primary: oklch(0.62 0.19 294);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: #19191d;
+  --secondary-foreground: oklch(0.97 0.002 260);
+  --muted: #19191d;
+  /* #8a8f98 — the workhorse. Metadata, labels, timestamps. */
+  --muted-foreground: #a5a5b0;
+  --accent: #222227;
+  --accent-foreground: oklch(0.97 0.002 260);
+  --destructive: oklch(0.62 0.2 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  /* Hairlines, not walls. */
+  --border: #2b2b32;
+  --input: #35353e;
+  --ring: oklch(0.62 0.19 294);
+
+  --success: oklch(0.72 0.16 155);
+  --warning: oklch(0.79 0.15 78);
+  --info: oklch(0.7 0.13 245);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+
+  --font-sans:
+    'AXON Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
+  --font-mono: 'Berkeley Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Fast and eased-out. Linear never bounces. */
+  --ease-out-quad: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scrollbar-gutter: stable;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    /* Contextual alternates + tabular figures: numbers in a trace timeline must
+       not jitter column width as they tick. */
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  /* Numeric columns — timings, costs, token counts — stay aligned. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 30%, transparent);
+  }
+
+  /* Visible focus, but only for keyboard users. Never remove the ring. */
+  :focus-visible {
+    @apply ring-ring outline-none ring-2 ring-offset-1;
+    ring-offset-color: var(--background);
+  }
+
+  /* Respect the OS. Motion is decoration; content is not. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Thin scrollbars — dense lists are the norm here. */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--input);
+  }
+}
+
+@layer components {
+  /* The faint top-edge highlight Linear puts on raised surfaces. */
+  .surface {
+    @apply bg-card border-border rounded-lg border;
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in oklch, white 4%, transparent),
+      0 1px 2px 0 rgb(0 0 0 / 0.08);
+  }
+
+  .grid-noise {
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      color-mix(in oklch, var(--muted-foreground) 22%, transparent) 1px,
+      transparent 0
+    );
+    background-size: 32px 32px;
+  }
+}
+
+@layer components {
+  .portal-input {
+    @apply border-border bg-background text-foreground focus:border-primary h-8 rounded-md border px-2.5 text-xs outline-none;
+  }
+  .portal-button {
+    @apply border-border bg-card hover:bg-accent h-8 rounded-md border px-3 text-xs transition-colors disabled:cursor-wait disabled:opacity-50;
+  }
+}
+
+/* The document owns page scrolling. The reserved viewport gutter remains during Radix locks. */
+@supports (scrollbar-gutter: stable) {
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
+}
+@supports not (scrollbar-gutter: stable) {
+  html {
+    overflow-y: scroll;
+  }
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
+}
