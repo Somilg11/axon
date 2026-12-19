@@ -5,6 +5,10 @@ export default defineConfig({
   format: ['esm'],
   target: 'node22',
   clean: true,
+  // Bundled CommonJS dependencies may require built-ins from the ESM entrypoint.
+  banner: {
+    js: "import { createRequire as axonCreateRequire } from 'node:module'; const require = axonCreateRequire(import.meta.url);",
+  },
   sourcemap: true,
   // Workspace packages ship TypeScript source, so they are bundled in;
   // node_modules stay external and are installed in the runtime image.

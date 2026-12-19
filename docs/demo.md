@@ -77,16 +77,9 @@ It does not call a model or modify customer orders/payments.
 
 ## Running the build elsewhere
 
-Build with `pnpm --filter @axon/api --filter @axon/web build`. The API's start command
-does not load the root .env automatically. Inject runtime variables via the process
-environment and use an absolute AXON_KNOWLEDGE_MODEL_PATH pointing to the provisioned
-models directory. Install the matching platform's native dependencies and generate
-Prisma before starting. Use persistent Postgres/pgvector, Redis and model storage,
-run the checked-in migrations and configure matching web/API origins.
-
-This is a local portfolio MVP. Public hosting still needs TLS, production cookies,
-secret management, monitored backups, scalable admission limits, retention controls
-and deployment-specific validation. No deployment was performed.
+Use the [private deployment runbook](deployment.md) for production packaging,
+runtime environment, HTTPS, and release checks. Use the [integration guide](integration.md)
+for the public chat contract and backend retry behavior.
 
 ## Limits
 
@@ -149,3 +142,33 @@ dependency was copied.
 gates and returns bounded daily counts only, with no customer/message records.
 No schema or usage-ledger changes are required. The account menu’s Sign out uses
 the existing session-ending action.
+
+## Optional payment investigation demo
+
+On an already seeded, synthetic Acme database with the local models installed,
+index the seeded policy once, then start the API in local demo mode:
+
+```sh
+(cd apps/api && AXON_LOCAL_DEMO=1 node --env-file=../../.env --import tsx scripts/index-demo.ts)
+AXON_BOT_MODE=local AXON_LOCAL_DEMO=1 API_HOST=127.0.0.1 pnpm --filter @axon/api dev
+```
+
+Sign in as the synthetic owner shown on the local login page. From **Conversations**,
+compare the captured-payment/failed-webhook case with the case that has missing
+delivery evidence. The run view shows verified facts, any available policy excerpt,
+and what a human should check next. The demo fixture is not a hosted model or
+an autonomous repair. Outside the fixture scope, general shadow investigations
+may need separate provider configuration. Do not use real orders in this demo.
+
+### Optional hosted-provider experiments
+
+Leave `AXON_BOT_MODE` empty for local extractive answers. If you have verified
+the account plan and want to experiment, `AXON_BOT_MODE=public` enables the
+fixed synthetic delivery example only. It tries Gemini using
+`AXON_BOT_GEMINI_KEY` (or `GEMINI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY`),
+with Groq eligible for transient failures or quota using `AXON_BOT_GROQ_KEY`
+(or `GROQ_API_KEY`). `AXON_BOT_MODE=openai` with `AXON_BOT_OPENAI_KEY` is
+explicit BYO and can incur charges; it is not a free fallback. Override model IDs
+with `AXON_BOT_GEMINI_MODEL`, `AXON_BOT_GROQ_MODEL` or `AXON_BOT_OPENAI_MODEL`.
+These experiments do not send real customer data or make any claims about live
+provider performance. Keep provider secrets on the API server.

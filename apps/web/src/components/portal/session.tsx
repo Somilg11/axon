@@ -58,7 +58,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const saved = localStorage.getItem('axon.workspace')
       setWorkspace(data.find((w) => w.id === saved)?.id ?? data[0]?.id ?? '')
     } catch {
-      setError('API unavailable. Check the local server.')
+      setError('The workspace service is unavailable. Try again in a moment.')
     } finally {
       setLoading(false)
     }

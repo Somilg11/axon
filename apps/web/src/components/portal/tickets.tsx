@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import type { v1 } from '@axon/contracts'
 import { StatusPill } from '@axon/ui'
-import { useData, type Page } from './data'
+import { useData } from './data'
+import { ListPagination, useListPage } from './list-pagination'
 import { useSession } from './session'
 import { EmptyView } from './empty-state'
 import { Button } from '@/components/ui/button'
@@ -50,12 +51,8 @@ export function Tickets() {
   const [query, setQuery] = useState('')
   const [ready, setReady] = useState(false)
   const [saved, setSaved] = useState<Array<{ name: string; query: string }>>([])
-  const [cursor, setCursor] = useState<string | null>(null)
-  const [earlier, setEarlier] = useState<v1.runs.Ticket[]>([])
-  const [scroll, setScroll] = useState(0)
-  const { data, error, reload } = useData<Page<v1.runs.Ticket>>(
-    `/tickets?limit=100&${query}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
-  )
+  const pagination = useListPage<v1.runs.Ticket>('/tickets', query, ready)
+  const { data, error, reload } = pagination
   const storage = `axon.views.${user.userId}.${workspaceId}`
   useEffect(() => {
     setQuery(window.location.search.slice(1))
@@ -67,8 +64,6 @@ export function Tickets() {
     } catch {
       setSaved([])
     }
-    setCursor(null)
-    setEarlier([])
   }, [storage])
   function change(key: string, value: string) {
     const params = new URLSearchParams(query)
@@ -78,9 +73,7 @@ export function Tickets() {
   }
   function apply(next: string) {
     setQuery(next)
-    setCursor(null)
-    setEarlier([])
-    setScroll(0)
+    pagination.reset()
     window.history.replaceState(null, '', `/conversations${next ? `?${next}` : ''}`)
   }
   function save(name: string) {
@@ -88,9 +81,7 @@ export function Tickets() {
     setSaved(views)
     localStorage.setItem(storage, JSON.stringify(views))
   }
-  const rows = [...earlier, ...(data?.data ?? [])]
-  const start = Math.max(0, Math.floor(scroll / ROW_HEIGHT) - 5)
-  const visible = rows.slice(start, start + 30)
+  const rows = data?.data ?? []
   const params = new URLSearchParams(query)
   return (
     <div className="workspace-page">
@@ -186,76 +177,59 @@ export function Tickets() {
           <span>SUBJECT / CUSTOMER ISSUE</span>
           <span>PRIORITY · STATE · DIAGNOSIS</span>
         </div>
-        {!data && !error && rows.length === 0 && (
-          <div className="h-[60dvh] overflow-hidden">
-            <ListSkeleton rows={10} />
-          </div>
-        )}
-        {ready && data && rows.length === 0 && (
-          <EmptyView
-            title={query ? 'No matches this time.' : 'Your queue is clear.'}
-            description={
-              query
-                ? 'Try a different search or clear the filters to see all conversations.'
-                : 'New customer conversations will appear here when they arrive.'
-            }
-            action={query ? 'Clear filters' : undefined}
-            onAction={query ? () => apply('') : undefined}
-          />
-        )}
         <div
-          hidden={rows.length === 0}
-          onScroll={(e) => setScroll(e.currentTarget.scrollTop)}
-          className="h-[60dvh] overflow-auto"
-          role="list"
-          aria-label="Conversations"
+          key={JSON.stringify([pagination.scope, pagination.page])}
+          className="workspace-list-scroll h-[60dvh] overflow-auto"
+          aria-busy={pagination.pending}
         >
-          <div style={{ height: rows.length * ROW_HEIGHT, position: 'relative' }}>
-            {visible.map((ticket, offset) => (
-              <Link
-                role="listitem"
-                key={ticket.id}
-                href={`/conversations/${ticket.id}`}
-                className="border-border hover:bg-accent/40 absolute left-0 flex w-full items-center justify-between gap-4 border-b px-5"
-                style={{ top: (start + offset) * ROW_HEIGHT, height: ROW_HEIGHT }}
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium">
-                    {ticket.subject ?? 'Untitled conversation'}
-                  </p>
-                  <p className="text-muted-foreground mt-1 font-mono text-[10px]">
-                    {ticket.id.slice(-10)} · {ticket.channel.replaceAll('_', ' ')} ·{' '}
-                    {new Date(ticket.openedAt).toLocaleDateString()}
-                  </p>
-                </div>
-                <div className="flex max-w-[42%] shrink-0 flex-wrap items-center justify-end gap-1 sm:gap-2">
-                  <span className="text-muted-foreground hidden text-[11px] lg:block">
-                    {ticket.runs[0]?.rootCause?.replaceAll('_', ' ') ??
-                      ticket.runs[0]?.category ??
-                      'Not investigated'}
-                  </span>
-                  <StatusPill>{ticket.priority}</StatusPill>
-                  <StatusPill>{ticket.status}</StatusPill>
-                </div>
-              </Link>
+          {!data && !error && <ListSkeleton rows={10} />}
+          {ready && data && rows.length === 0 && (
+            <EmptyView
+              title={query ? 'No matches this time.' : 'Your queue is clear.'}
+              description={
+                query
+                  ? 'Try a different search or clear the filters to see all conversations.'
+                  : 'New customer conversations will appear here when they arrive.'
+              }
+              action={query ? 'Clear filters' : undefined}
+              onAction={query ? () => apply('') : undefined}
+            />
+          )}
+          <ul aria-label="Conversations">
+            {rows.map((ticket) => (
+              <li key={ticket.id}>
+                <Link
+                  href={`/conversations/${ticket.id}`}
+                  className="border-border hover:bg-accent/40 flex w-full items-center justify-between gap-4 border-b px-5"
+                  style={{ minHeight: ROW_HEIGHT }}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-medium">
+                      {ticket.subject ?? 'Untitled conversation'}
+                    </p>
+                    <p className="text-muted-foreground mt-1 font-mono text-[10px]">
+                      {ticket.id.slice(-10)} · {ticket.channel.replaceAll('_', ' ')} ·{' '}
+                      {new Date(ticket.openedAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <div className="flex max-w-[42%] shrink-0 flex-wrap items-center justify-end gap-1 sm:gap-2">
+                    <span className="text-muted-foreground hidden text-[11px] lg:block">
+                      {ticket.runs[0]?.rootCause?.replaceAll('_', ' ') ??
+                        ticket.runs[0]?.category ??
+                        'Not investigated'}
+                    </span>
+                    <StatusPill>{ticket.priority}</StatusPill>
+                    <StatusPill>{ticket.status}</StatusPill>
+                  </div>
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
+        <ListPagination {...pagination} />
       </div>
-      {data?.pageInfo.hasMore && (
-        <Button
-          variant="outline"
-          className="mt-4"
-          onClick={() => {
-            setEarlier(rows)
-            setCursor(data.pageInfo.nextCursor)
-          }}
-        >
-          Load more
-        </Button>
-      )}
       <p className="text-muted-foreground mt-3 text-[11px]">
-        {rows.length} loaded · Filters are shareable in this page&apos;s URL.
+        Filters are shareable in this page&apos;s URL.
       </p>
     </div>
   )

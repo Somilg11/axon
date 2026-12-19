@@ -173,7 +173,8 @@ export function Approvals() {
                 className="h-9 pl-9"
               />
             </div>
-            <Choice workspace
+            <Choice
+              workspace
               label="Request category"
               value={category}
               onChange={setCategory}

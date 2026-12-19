@@ -1,23 +1,24 @@
 import { cookies } from 'next/headers'
 import { type NextRequest, NextResponse } from 'next/server'
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'
+import { apiBase, isPortalOrigin } from '@/lib/api-config'
 
 /** Keep the bearer credential in an HttpOnly cookie, never browser storage. */
 export async function POST(request: NextRequest) {
-  if (request.headers.get('origin') !== request.nextUrl.origin)
+  if (!isPortalOrigin(request.headers.get('origin'), request.nextUrl.origin))
     return new NextResponse('Invalid origin', { status: 403 })
   const input: unknown = await request.json().catch(() => null)
   if (!isRecord(input))
     return NextResponse.json({ detail: 'Expected a JSON object.' }, { status: 400 })
   const signup = input.intent === 'signup'
   delete input.intent
-  const response = await fetch(`${API}/v1/auth/${signup ? 'register' : 'login'}`, {
+  const response = await fetch(`${apiBase()}/v1/auth/${signup ? 'register' : 'login'}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(input),
     cache: 'no-store',
     signal: AbortSignal.timeout(10_000),
+    redirect: 'error',
   }).catch(() => null)
   if (!response)
     return NextResponse.json(
@@ -51,12 +52,14 @@ function invalidResponse() {
 }
 
 export async function DELETE(request: NextRequest) {
-  if (request.headers.get('origin') !== request.nextUrl.origin)
+  if (!isPortalOrigin(request.headers.get('origin'), request.nextUrl.origin))
     return new NextResponse('Invalid origin', { status: 403 })
   const token = (await cookies()).get('axon_session')?.value
   if (token)
-    await fetch(`${API}/v1/auth/logout`, {
+    await fetch(`${apiBase()}/v1/auth/logout`, {
       method: 'POST',
+      signal: AbortSignal.timeout(5_000),
+      redirect: 'error',
       headers: { authorization: `Bearer ${token}` },
     }).catch(() => undefined)
   const response = new NextResponse(null, { status: 204 })
