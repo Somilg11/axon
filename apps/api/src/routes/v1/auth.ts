@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
-import { UnauthenticatedError } from '@axon/core'
+import { ForbiddenError, UnauthenticatedError } from '@axon/core'
 import { MasterKey } from '@axon/crypto'
 import { v1 } from '@axon/contracts'
 import { registerWorkspace } from '../../services/signup-service.js'
@@ -74,6 +74,17 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       await service.logout(session.sessionId, session.organizationId, session.userId)
     }
     return reply.status(204).send()
+  })
+
+  app.get('/auth/profile', async (request, reply) => {
+    if (request.auth.actorType !== 'USER') throw new ForbiddenError('A signed-in user is required.')
+    const user = await app.axon.prisma.user.findUnique({
+      where: { id: request.auth.principal.userId },
+      select: { id: true, name: true, email: true },
+    })
+    if (!user) throw new UnauthenticatedError('Sign in again.')
+    reply.header('cache-control', 'no-store')
+    return v1.auth.profile.parse(user)
   })
 
   /** Who am I, and what may I do — the shape the portal shell needs on boot. */

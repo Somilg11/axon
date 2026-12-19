@@ -1,18 +1,34 @@
 'use client'
 
 import Link from 'next/link'
+import type { v1 } from '@axon/contracts'
+import { useData } from '@/components/portal/data'
+import { botPath, parseBotPath } from '@/lib/bot-routes'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Bot,
+  LayoutDashboard,
+  KeyRound,
+  ArrowLeft,
   Activity,
   BookOpen,
   Loader2,
-  ArrowRight,
+  MoreHorizontal,
+  LogOut,
+  UserRound,
   Menu,
   MessagesSquare,
   ShieldCheck,
 } from 'lucide-react'
+import { AxonMark } from '@/components/ui/axon-mark'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/components/portal/session'
 import { Button } from '@/components/ui/button'
@@ -30,13 +46,46 @@ import {
 } from '@/components/ui/sheet'
 
 const NAVIGATION = [
-  { href: '/bots', label: 'Bots', icon: Bot, color: 'text-cyan-300' },
+  { href: '/dashboard', label: 'Overview', icon: LayoutDashboard, color: 'text-indigo-300' },
+  { href: '/bots', label: 'Bots', icon: AxonMark, color: 'text-cyan-300' },
   { href: '/conversations', label: 'Conversations', icon: MessagesSquare, color: 'text-amber-300' },
   { href: '/runs', label: 'Run history', icon: Activity, color: 'text-teal-300' },
   { href: '/knowledge', label: 'Knowledge', icon: BookOpen, color: 'text-violet-300' },
 ] as const
 
 function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
+  const route = parseBotPath(pathname)
+  const bots = useData<{ data: v1.bots.Bot[] }>(route ? '/bots' : null)
+  useEffect(() => {
+    if (!route) return
+    const reload = () => bots.reload()
+    window.addEventListener('axon:bot-updated', reload)
+    return () => window.removeEventListener('axon:bot-updated', reload)
+  }, [route?.id, bots.reload])
+  const current = route ? bots.data?.data.find((bot) => bot.id === route.id) : undefined
+  const items = route
+    ? [
+        {
+          href: botPath(route.id, 'integration'),
+          label: 'Integration',
+          icon: KeyRound,
+          color: 'text-cyan-300',
+        },
+        {
+          href: botPath(route.id, 'usage'),
+          label: 'Usage',
+          icon: Activity,
+          color: 'text-teal-300',
+        },
+        {
+          href: botPath(route.id, 'playground'),
+          label: 'Playground',
+          icon: Bot,
+          color: 'text-violet-300',
+        },
+      ]
+    : NAVIGATION
+
   return (
     <div className="flex h-full flex-col p-3">
       <Link
@@ -52,11 +101,25 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate: ()
           WORKSPACE
         </Badge>
       </Link>
-      <p className="text-muted-foreground mb-3 px-3 text-[10px] font-medium tracking-widest">
-        OPERATIONS
+      <p className="text-muted-foreground mb-3 truncate px-3 text-[10px] font-medium tracking-widest">
+        {route
+          ? (current?.name ?? (bots.data || bots.error ? 'Bot unavailable' : 'Loading bot…'))
+          : 'WORKSPACE'}
       </p>
       <nav aria-label="Workspace navigation" className="space-y-1">
-        {NAVIGATION.map((item) => (
+        {route && (
+          <Button
+            asChild
+            variant="ghost"
+            className="text-muted-foreground mb-3 h-8 w-full justify-start gap-2 px-2 text-xs"
+          >
+            <Link href="/dashboard" onClick={onNavigate}>
+              <ArrowLeft size={14} />
+              Back to dashboard
+            </Link>
+          </Button>
+        )}
+        {items.map((item) => (
           <Button
             key={item.href}
             asChild
@@ -122,7 +185,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         Skip to content
       </a>
-      <aside className="border-border sticky top-0 hidden h-dvh w-[208px] shrink-0 border-r bg-[#151517] lg:block">
+      <aside className="border-border sticky top-0 hidden h-dvh w-[208px] shrink-0 border-r bg-[#0c0c0e] lg:block">
         <Navigation pathname={pathname} onNavigate={() => setOpen(false)} />
       </aside>
       <div className="min-w-0 flex-1">
@@ -161,21 +224,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Badge className="hidden border-0 bg-purple-400/15 px-2.5 py-1 text-[10px] font-medium tracking-wide text-purple-300 sm:inline-flex">
               {session.user.memberships[0]?.role.replaceAll('_', ' ')}
             </Badge>
-            <Button
-              className={styles.signOut}
-              disabled={signingOut}
-              aria-busy={signingOut}
-              onClick={() => {
-                void signOut()
-              }}
-            >
-              <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
-              {signingOut ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <ArrowRight className="size-3.5" />
-              )}
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="size-10" aria-label="Account menu">
+                  <MoreHorizontal size={18} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <Link href="/profile">
+                    <UserRound className="text-violet-300" />
+                    Profile
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  disabled={signingOut}
+                  onSelect={(event) => {
+                    event.preventDefault()
+                    void signOut()
+                  }}
+                >
+                  {signingOut ? (
+                    <Loader2 className="animate-spin" />
+                  ) : (
+                    <LogOut className="text-muted-foreground" />
+                  )}
+                  {signingOut ? 'Signing out…' : 'Sign out'}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
         {signOutError && (
@@ -186,9 +264,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
         <main id="workspace-main" className="relative min-w-0" key={session.workspaceId}>
-          <div key={pathname} className={styles.content}>
-            {children}
-          </div>
+          <div className={styles.content}>{children}</div>
         </main>
       </div>
     </div>

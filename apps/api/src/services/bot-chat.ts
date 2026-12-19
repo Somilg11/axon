@@ -8,7 +8,7 @@ import { tenantWhere, type SupportBot, type TransactionClient } from '@axon/db'
 import { ToolGateway, createStandardRegistry } from '@axon/tools'
 import { createServiceContext } from '@axon/services'
 import { rootLogger } from '@axon/telemetry'
-import { extractiveDraft } from '@axon/knowledge'
+import { faqExcerpt } from '@axon/knowledge'
 import { deliveryExample, deliveryPrompt, injectionSuspected } from '@axon/agents'
 import { selectPublicEvidence, type PilotAttempt } from '@axon/llm'
 import { demoScope, localDemo } from './demo.js'
@@ -104,52 +104,15 @@ async function answer(
   }
   const candidates = await service.candidates(scope, query, await service.embedQuery(query), doc.id)
   const hits = (await service.result(scope, query, await service.rank(question, candidates))).hits
-  const draft = extractiveDraft(hits)
-  const claim = draft.claims[0]
-  const hit = hits.find((h) => h.id === claim?.chunkId)
+  const claim = faqExcerpt(question, doc.content, hits)
+  const hit = hits.find((row) => row.id === claim?.chunkId)
+  if (!claim || !hit || hit.documentId !== bot.documentId)
+    return handoff('Evidence is ambiguous or insufficient')
   if (
-    !claim ||
-    !hit ||
-    !draft.grounded ||
-    hit.documentId !== bot.documentId ||
-    !doc.content.includes(claim.text)
-  )
-    return handoff('No matching published evidence')
-  const words =
-    question
-      .toLowerCase()
-      .match(/[a-z]{4,}/g)
-      ?.filter(
-        (w) =>
-          ![
-            'what',
-            'when',
-            'does',
-            'your',
-            'this',
-            'have',
-            'with',
-            'long',
-            'take',
-            'please',
-            'policy',
-            'about',
-            'could',
-          ].includes(w),
-      ) ?? []
-  // A second sentence can reverse a short answer. Never omit qualifications
-  // or choose between contradictory claims within the same paragraph.
-  const otherText = hit.content.replace(/^#{1,6} .+$/gm, '').trim()
-  const quote = claim.text.toLowerCase()
-  if (
-    hits.length !== 1 ||
-    otherText !== claim.text ||
-    !words.length ||
-    !words.every((w) => quote.includes(w)) ||
     injectionSuspected(doc.content) ||
     /\[API_KEY\]|ignore|instructions?|password|system prompt|https?:|api key/i.test(doc.content)
   )
-    return handoff('Evidence is ambiguous or insufficient')
+    return handoff('Question needs human review')
   const decision =
     question === deliveryExample.question && claim.text === deliveryExample.excerpt
       ? await selectPublicEvidence(deliveryPrompt, attempts)

@@ -54,14 +54,16 @@ export async function usageReport(
   db: TransactionClient,
   scope: Required<TenantScope>,
   since: Date,
+  until = new Date('9999-12-31T00:00:00.000Z'),
+  botId?: string,
 ) {
   const bots = await db.supportBot.findMany({
-    where: tenantWhere(scope),
+    where: { ...tenantWhere(scope), ...(botId ? { id: botId } : {}) },
     select: { id: true, name: true },
   })
   const facts = await db.$queryRaw<
     Fact[]
-  >`SELECT "botId",source,limited,attempts,result->>'outcome' AS outcome,(result->>'failure')::boolean AS failure,(result->>'quota')::boolean AS quota FROM bot_turns WHERE "organizationId"=${scope.organizationId} AND "workspaceId"=${scope.workspaceId} AND "createdAt">=${since}`
+  >`SELECT "botId",source,limited,attempts,result->>'outcome' AS outcome,(result->>'failure')::boolean AS failure,(result->>'quota')::boolean AS quota FROM bot_turns WHERE "organizationId"=${scope.organizationId} AND "workspaceId"=${scope.workspaceId} AND (${botId ?? null}::text IS NULL OR "botId"=${botId ?? null}) AND "createdAt">=${since} AND "createdAt"<${until}`
   const all = empty()
   const groups = new Map<string, v1.bots.Usage['groups'][number]>()
   for (const b of bots)

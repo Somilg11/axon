@@ -1,55 +1,32 @@
 'use client'
-import { Badge } from '@/components/ui/badge'
-import {
-  Accordion,
-  AccordionItem,
-  AccordionTrigger,
-  AccordionContent,
-} from '@/components/ui/accordion'
-import { Choice } from '@/components/ui/choice'
-import { FormChoice } from '@/components/ui/form-choice'
-import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs'
+import { AxonMark } from '@/components/ui/axon-mark'
 import { useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { ArrowUpRight, BookOpen } from 'lucide-react'
 import type { v1 } from '@axon/contracts'
-import { Panel } from '@axon/ui'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
+import { BotForm } from './bot-form'
+import { PageHeading } from './page-heading'
 import { useData } from './data'
-import { useSession } from './session'
-import { DataError, ListSkeleton } from './states'
-
-import { Playground } from './bot-playground'
-import { Activity } from './bot-activity'
-const example = `// Run on your server after authenticating the customer.
-const response = await fetch("http://127.0.0.1:4000/v1/chat", {
- method: "POST", redirect: "error",
- headers: {
-  "Authorization": "Bearer " + process.env.AXON_INTEGRATION_KEY,
-  "Content-Type": "application/json"
- },
- body: JSON.stringify({
-  customer: authenticatedCustomer.id,
-  session: supportThread.id,
-  requestId: message.uuid,
-  question: message.text
- })
-})
-if (!response.ok) throw new Error("Support unavailable")
-const { answer, outcome, citations } = await response.json()`
+import { DataError, BotCardsSkeleton } from './states'
+import { botPath } from '@/lib/bot-routes'
+import styles from './workspace.module.css'
 
 export function Bots() {
+  const router = useRouter()
   const bots = useData<{ data: v1.bots.Bot[] }>('/bots')
   const docs = useData<{ data: v1.knowledge.KnowledgeDocument[] }>('/knowledge')
-  const [id, choose] = useState('')
-  const [secret, show] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, fail] = useState('')
-  const [notice, notify] = useState('')
-  const [tab, setTab] = useState('Integration')
-  const { request } = useSession()
-  const list = bots.data?.data ?? []
-  const bot = id === 'new' ? undefined : (list.find((b) => b.id === id) ?? list[0])
+  const [creating, setCreating] = useState(false)
   const policies =
     docs.data?.data.filter(
       (d) =>
@@ -58,280 +35,140 @@ export function Bots() {
         d.metadata.productLine &&
         d.metadata.jurisdiction,
     ) ?? []
-  const path = '/bots/' + bot?.id
-  function change(next: string) {
-    show('')
-    choose(next)
-    setTab('Integration')
-    fail('')
-    notify('')
-  }
-  async function act(fn: () => Promise<void>) {
-    setBusy(true)
-    fail('')
-    notify('')
-    try {
-      await fn()
-    } catch (err) {
-      fail(err instanceof Error ? err.message : 'Please try again.')
-    } finally {
-      setBusy(false)
-    }
-  }
-  const post = <T,>(url: string, body: unknown) =>
-    request<T>(url, { method: 'POST', body: JSON.stringify(body) })
-  const settings = (
-    <Panel title={bot ? 'Bot settings' : 'Create your bot'}>
-      <form
-        key={bot?.id ?? 'new'}
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const fields = Object.fromEntries(new FormData(e.currentTarget))
-          void act(async () => {
-            const saved = await post<v1.bots.Bot>(bot ? path : '/bots', fields)
-            change(saved.id)
-            notify('Bot saved.')
-            bots.reload()
-          })
-        }}
-      >
-        <label className="block">
-          Bot name
-          <Input
-            name="name"
-            required
-            maxLength={60}
-            defaultValue={bot?.name}
-            placeholder="Basil delivery help"
-          />
-        </label>
-        <label className="block">
-          Reply instruction
-          <FormChoice
-            label="Reply instruction"
-            name="instruction"
-            defaultValue={bot?.instruction ?? 'Keep it brief'}
-            options={['Keep it brief', 'Use a friendly greeting'].map((label) => ({
-              value: label,
-              label,
-            }))}
-          />
-        </label>
-        <label className="block">
-          Published policy
-          <FormChoice
-            required
-            label="Published policy"
-            name="documentId"
-            defaultValue={bot?.documentId}
-            options={policies.map((d) => ({
-              value: d.id,
-              label: d.title + ' · ' + d.sourceRef,
-            }))}
-          />
-        </label>
-        <p className="text-muted-foreground text-xs leading-5">
-          Choose a customer-safe FAQ with one sentence per section. Only this version can supply
-          answers.{' '}
-          <Link href="/knowledge" className="underline">
-            Publish a policy
-          </Link>
-        </p>
-        <Button disabled={busy || !policies.length}>{bot ? 'Save changes' : 'Create bot'}</Button>
-      </form>
-    </Panel>
-  )
   if (bots.error || docs.error)
     return (
-      <DataError
-        message={bots.error || docs.error || ''}
-        retry={() => {
-          bots.reload()
-          docs.reload()
-        }}
-      />
-    )
-  if (!bots.data || !docs.data) return <ListSkeleton />
-  return (
-    <div className="workspace-page space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-base font-medium">Support bots</h1>
-          <p className="text-muted-foreground">Connect a published policy to your app.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {list.length > 0 && (
-            <Choice
-              workspace
-              disabled={busy}
-              label="Current bot"
-              value={bot?.id ?? 'new'}
-              onChange={change}
-              className="w-44"
-              options={[
-                ...(!bot ? [{ value: 'new', label: 'New bot' }] : []),
-                ...list.map((b) => ({ value: b.id, label: b.name })),
-              ]}
-            />
-          )}
-          {bot && (
-            <Button variant="outline" disabled={busy} onClick={() => change('new')}>
-              New bot
-            </Button>
-          )}
-        </div>
-      </header>
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
-      {notice && <p role="status">{notice}</p>}
-      <div>
-        <div className="min-w-0">
-          {bot ? (
-            <Tabs
-              key={bot.id}
-              value={tab}
-              onValueChange={(v) => {
-                show('')
-                setTab(v)
-              }}
-              className="min-w-0"
-            >
-              <TabsList className="mb-2 grid w-full grid-cols-4">
-                {['Integration', 'Playground', 'Usage', 'Settings'].map((label) => (
-                  <TabsTrigger
-                    disabled={busy}
-                    key={label}
-                    value={label}
-                    className="text-xs sm:text-sm"
-                  >
-                    {label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-              <TabsContent value="Settings">
-                <div className="max-w-xl"> {settings}</div>
-              </TabsContent>
-              <TabsContent value="Integration" className="min-w-0">
-                <div className="max-w-2xl">
-                  <Panel title="Server integration">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={bot.prefix ? 'success' : 'outline'}>
-                        {bot.prefix ? 'Key active' : bot.revoked ? 'Key revoked' : 'No key issued'}
-                      </Badge>
-                      {bot.prefix && (
-                        <span className="text-muted-foreground text-xs">{bot.prefix}…</span>
-                      )}
-                    </div>
-                    <form
-                      className="my-4 grid max-w-sm gap-3"
-                      onSubmit={(e) => {
-                        e.preventDefault()
-                        const form = e.currentTarget
-                        const password = new FormData(form).get('password')
-                        const action =
-                          (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ??
-                          'rotate'
-                        if (
-                          bot.prefix &&
-                          !window.confirm(
-                            'The current key will stop working immediately. Continue?',
-                          )
-                        )
-                          return
-                        form.reset()
-                        show('')
-                        void act(async () => {
-                          const result = await post<{ key: string | null }>(path + '/key', {
-                            action,
-                            password,
-                          })
-                          show(result.key ?? '')
-                          choose(bot.id)
-                          bots.reload()
-                        })
-                      }}
-                    >
-                      <label className="grid gap-2 text-xs">
-                        Confirm account password
-                        <Input
-                          name="password"
-                          required
-                          type="password"
-                          autoComplete="current-password"
-                        />
-                      </label>
-                      <div className="flex flex-wrap gap-2">
-                        <Button disabled={busy} value="rotate">
-                          {bot.prefix ? 'Rotate key' : 'Issue key'}
-                        </Button>
-                        {bot.prefix && (
-                          <Button disabled={busy} variant="outline" value="revoke">
-                            Revoke key
-                          </Button>
-                        )}
-                      </div>
-                    </form>
-                    {secret && (
-                      <div className="bg-muted space-y-2 rounded-lg p-3">
-                        <strong>Shown once · keep on your server</strong>
-                        <Input readOnly aria-label="One-time key" type="password" value={secret} />
-                        <Button
-                          size="sm"
-                          onClick={() =>
-                            void act(async () => {
-                              await navigator.clipboard.writeText(secret)
-                              notify('Key copied. Store it on your server.')
-                              show('')
-                            })
-                          }
-                        >
-                          Copy key
-                        </Button>{' '}
-                        <Button variant="outline" size="sm" onClick={() => show('')}>
-                          Dismiss
-                        </Button>
-                      </div>
-                    )}
-                    <Accordion type="single" collapsible className="border-border mt-4 border-t">
-                      <AccordionItem value="request">
-                        <AccordionTrigger className="py-3 text-xs">
-                          Server request example
-                        </AccordionTrigger>
-                        <AccordionContent>
-                          <pre className="my-3 overflow-x-auto text-xs">{example}</pre>
-                          <Button
-                            variant="outline"
-                            onClick={() =>
-                              void act(async () => {
-                                await navigator.clipboard.writeText(example)
-                                notify('Example copied.')
-                              })
-                            }
-                          >
-                            Copy example
-                          </Button>
-                        </AccordionContent>
-                      </AccordionItem>
-                    </Accordion>
-                  </Panel>
-                </div>
-              </TabsContent>
-              <TabsContent value="Playground">
-                <Playground bot={bot} />
-              </TabsContent>
-              <TabsContent className="min-w-0" value="Usage">
-                <Activity path={path} />
-              </TabsContent>
-            </Tabs>
-          ) : (
-            settings
-          )}
+      <div className="workspace-page">
+        <PageHeading
+          title="Bots"
+          description="Choose a bot to manage its integration, usage and Playground."
+        />
+        <div className="mt-4 min-h-[240px]">
+          <DataError
+            message={bots.error || docs.error || ''}
+            retry={() => {
+              bots.reload()
+              docs.reload()
+            }}
+          />
         </div>
       </div>
+    )
+  if (!bots.data || !docs.data)
+    return (
+      <div className="workspace-page">
+        <PageHeading
+          title="Bots"
+          description="Choose a bot to manage its integration, usage and Playground."
+          action={<Button disabled>New bot</Button>}
+        />
+        <div className="mt-4">
+          <BotCardsSkeleton />
+        </div>
+      </div>
+    )
+  return (
+    <div className="workspace-page space-y-4" data-tour="bots-catalog">
+      <PageHeading
+        title="Bots"
+        description="Choose a bot to manage its integration, usage and Playground."
+        action={
+          <Dialog open={creating} onOpenChange={setCreating}>
+            <DialogTrigger asChild>
+              <Button data-tour="bot-create" disabled={!policies.length}>
+                New bot
+              </Button>
+            </DialogTrigger>
+            <DialogContent className={styles.overlay}>
+              <DialogHeader>
+                <DialogTitle>Create a support bot</DialogTitle>
+                <DialogDescription>Select the published FAQ this bot can use.</DialogDescription>
+              </DialogHeader>
+              <BotForm
+                policies={policies}
+                onSaved={(row) => {
+                  setCreating(false)
+                  router.push(botPath(row.id))
+                }}
+              />
+            </DialogContent>
+          </Dialog>
+        }
+      />
+      {!policies.length && (
+        <section
+          data-tour="bot-empty"
+          className="surface flex flex-wrap items-center justify-between gap-3 p-4"
+        >
+          <div>
+            <h2 className="font-medium">Publish knowledge before creating a bot</h2>
+            <p className="text-muted-foreground mt-1 text-xs">
+              Add your FAQ, review the source and publish its first version.
+            </p>
+          </div>
+          <Button asChild variant="outline">
+            <Link href="/knowledge">Open knowledge</Link>
+          </Button>
+        </section>
+      )}
+      {!bots.data.data.length ? (
+        <section data-tour="bot-empty" className="surface p-8 text-center">
+          <AxonMark size={24} className="text-muted-foreground mx-auto mb-3" />
+          <h2 className="font-medium">Your first bot starts here</h2>
+          <p className="text-muted-foreground mx-auto mt-2 max-w-sm text-sm leading-6">
+            {policies.length
+              ? 'Your published policy is ready. Choose New bot to configure it.'
+              : 'Publish a policy first, then return here to create your bot.'}
+          </p>
+        </section>
+      ) : (
+        <div className="grid min-h-[240px] gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {bots.data.data.map((bot) => {
+            const policy = docs.data!.data.find((d) => d.id === bot.documentId)
+            const effective =
+              policy?.status === 'PUBLISHED' &&
+              policy.effectiveFrom &&
+              Date.parse(policy.effectiveFrom) <= Date.now() &&
+              (!policy.effectiveTo || Date.parse(policy.effectiveTo) > Date.now())
+            return (
+              <Link
+                key={bot.id}
+                data-tour="bot-card"
+                href={botPath(bot.id)}
+                className="surface group flex min-w-0 flex-col gap-4 p-4 transition-colors hover:border-violet-400/40 focus-visible:ring-2"
+                aria-label={'Open ' + bot.name}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="border-border bg-muted/40 grid size-9 place-items-center rounded-lg border">
+                    <AxonMark size={18} className="text-primary" />
+                  </span>
+                  <ArrowUpRight
+                    size={15}
+                    className="text-muted-foreground group-hover:text-foreground"
+                  />
+                </div>
+                <div>
+                  <h2 className="break-words text-sm font-medium">{bot.name}</h2>
+                  <p className="text-muted-foreground mt-2 flex items-center gap-1.5 text-xs">
+                    <BookOpen size={12} />
+                    <span className="truncate">
+                      {policy?.title ?? 'Selected policy unavailable'}
+                    </span>
+                  </p>
+                </div>
+                <div className="mt-auto flex flex-wrap gap-2">
+                  <Badge variant={effective ? 'success' : 'warning'}>
+                    {effective ? 'Published policy' : 'Policy needs review'}
+                  </Badge>
+                  <Badge variant="outline">
+                    {bot.prefix ? 'Key active' : bot.revoked ? 'Key revoked' : 'No key issued'}
+                  </Badge>
+                </div>
+                <span className="text-muted-foreground text-xs">Open integration →</span>
+              </Link>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

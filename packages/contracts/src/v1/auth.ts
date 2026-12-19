@@ -10,3 +10,10 @@ export const registerAccount = z
   })
   .strict()
 export type RegisterAccount = z.infer<typeof registerAccount>
+
+export const profile = z.object({
+  id: z.string(),
+  name: z.string().nullable(),
+  email: z.string().email(),
+})
+export type Profile = z.infer<typeof profile>

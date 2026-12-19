@@ -10,6 +10,8 @@ export function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     '/bots/:path*',
+    '/profile/:path*',
+    '/get-started/:path*',
     '/knowledge/:path*',
     '/dashboard/:path*',
     '/conversations/:path*',

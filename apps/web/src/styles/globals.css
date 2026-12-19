@@ -70,26 +70,26 @@
 
 .dark {
   /* #08090a — Linear's canvas. Everything else is layered off it. */
-  --background: oklch(0.145 0.003 260);
+  --background: #09090b;
   --foreground: oklch(0.97 0.002 260);
-  --card: oklch(0.175 0.004 260);
+  --card: #101013;
   --card-foreground: oklch(0.97 0.002 260);
-  --popover: oklch(0.195 0.004 260);
+  --popover: #151518;
   --popover-foreground: oklch(0.97 0.002 260);
   --primary: oklch(0.62 0.19 294);
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.23 0.005 260);
+  --secondary: #19191d;
   --secondary-foreground: oklch(0.97 0.002 260);
-  --muted: oklch(0.23 0.005 260);
+  --muted: #19191d;
   /* #8a8f98 — the workhorse. Metadata, labels, timestamps. */
-  --muted-foreground: oklch(0.64 0.008 260);
-  --accent: oklch(0.26 0.006 260);
+  --muted-foreground: #a5a5b0;
+  --accent: #222227;
   --accent-foreground: oklch(0.97 0.002 260);
   --destructive: oklch(0.62 0.2 25);
   --destructive-foreground: oklch(0.99 0 0);
   /* Hairlines, not walls. */
-  --border: oklch(0.27 0.005 260);
-  --input: oklch(0.3 0.005 260);
+  --border: #2b2b32;
+  --input: #35353e;
   --ring: oklch(0.62 0.19 294);
 
   --success: oklch(0.72 0.16 155);
@@ -140,6 +140,7 @@
   }
 
   html {
+    scrollbar-gutter: stable;
     -webkit-text-size-adjust: 100%;
   }
 
@@ -221,5 +222,20 @@
   }
   .portal-button {
     @apply border-border bg-card hover:bg-accent h-8 rounded-md border px-3 text-xs transition-colors disabled:cursor-wait disabled:opacity-50;
+  }
+}
+
+/* The document owns page scrolling. The reserved viewport gutter remains during Radix locks. */
+@supports (scrollbar-gutter: stable) {
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
+}
+@supports not (scrollbar-gutter: stable) {
+  html {
+    overflow-y: scroll;
+  }
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
   }
 }

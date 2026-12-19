@@ -42,7 +42,7 @@ export function Runs() {
       />
       {error && <DataError message={error} retry={reload} />}
       <Panel title="Recent runs">
-        {!data && !error && <ListSkeleton />}
+        {!data && !error && <ListSkeleton rows={5} rowHeight={88} />}
         {data && !data.data.length && (
           <EmptyView
             title="Nothing to replay yet."

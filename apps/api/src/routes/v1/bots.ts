@@ -1,3 +1,5 @@
+import { activityRows, activityWindow, botActivity } from '../../services/bot-activity.js'
+import { botOverview } from '../../services/bot-overview.js'
 import { usageReport } from '../../services/bot-usage.js'
 import { verifyPassword } from '@axon/crypto'
 import { systemClock } from '@axon/core'
@@ -128,6 +130,25 @@ export const botRoutes: FastifyPluginAsync = async (app) => {
     return value
   }
   app.get(
+    '/bots/activity',
+    { config: admin },
+    scoped(async (request, reply) => {
+      reply.header('cache-control', 'no-store')
+      const target = scope(request)
+      const { days } = schema.activityQuery.parse(request.query)
+      return botActivity(currentClient(prisma), target, (app.axon.clock ?? systemClock).now(), days)
+    }),
+  )
+  app.get(
+    '/bots/overview',
+    { config: admin },
+    scoped(async (request) => {
+      const target = scope(request)
+      const { days } = schema.overviewQuery.parse(request.query)
+      return botOverview(currentClient(prisma), target, (app.axon.clock ?? systemClock).now(), days)
+    }),
+  )
+  app.get(
     '/bots/usage',
     { config: admin },
     scoped(async (request) => {
@@ -154,12 +175,43 @@ export const botRoutes: FastifyPluginAsync = async (app) => {
     ).then(complete),
   )
   app.get(
+    '/bots/:id/analytics',
+    { config: admin },
+    scoped(async (request, reply) => {
+      const bot = await find(request)
+      const { days } = schema.analyticsQuery.parse(request.query)
+      const { from, through } = activityWindow((app.axon.clock ?? systemClock).now(), days)
+      const db = currentClient(prisma)
+      const target = { organizationId: bot.organizationId, workspaceId: bot.workspaceId }
+      const [daily, usage, timings] = await Promise.all([
+        activityRows(db, target, from, through, bot.id),
+        usageReport(db, target, from, through, bot.id),
+        db.$queryRaw<
+          { median: number | null }[]
+        >`SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY "latencyMs") AS median FROM bot_turns WHERE "organizationId"=${bot.organizationId} AND "workspaceId"=${bot.workspaceId} AND "botId"=${bot.id} AND NOT limited AND "createdAt">=${from} AND "createdAt"<${through}`,
+      ])
+      reply.header('cache-control', 'no-store')
+      return schema.analytics.parse({
+        botId: bot.id,
+        from: from.toISOString(),
+        through: through.toISOString(),
+        timezone: 'UTC',
+        daily,
+        usage,
+        median: timings[0]?.median ?? null,
+      })
+    }),
+  )
+  app.get(
     '/bots/:id/report',
     { config: admin },
     scoped(async (request) => {
       const bot = await find(request)
-      const { days } = schema.days.parse(request.query)
-      const since = new Date((app.axon.clock ?? systemClock).epochMs() - days * 86400000)
+      const { days, window } = schema.reportQuery.parse(request.query)
+      const now = (app.axon.clock ?? systemClock).now()
+      const utc = activityWindow(now, days)
+      const since = window === 'utc' ? utc.from : new Date(now.getTime() - days * 86400000)
+      const until = window === 'utc' ? utc.through : new Date('9999-12-31T00:00:00.000Z')
       const db = currentClient(prisma)
       const { organizationId, workspaceId } = bot
       const [stats] = await db.$queryRaw<
@@ -175,13 +227,13 @@ export const botRoutes: FastifyPluginAsync = async (app) => {
  (count(*) FILTER (WHERE result->>'failure'='true'))::int AS failures,
  (count(*) FILTER (WHERE result->>'quota'='true'))::int AS quota,
  percentile_cont(0.5) WITHIN GROUP (ORDER BY "latencyMs") AS median
- FROM bot_turns WHERE NOT limited AND "organizationId"=${organizationId} AND "workspaceId"=${workspaceId} AND "botId"=${bot.id} AND "createdAt">=${since}`
+ FROM bot_turns WHERE NOT limited AND "organizationId"=${organizationId} AND "workspaceId"=${workspaceId} AND "botId"=${bot.id} AND "createdAt">=${since} AND "createdAt"<${until}`
       const rows = await db.botTurn.findMany({
         where: {
           ...tenantWhere(request.tenant),
           botId: bot.id,
           limited: false,
-          createdAt: { gte: since },
+          createdAt: { gte: since, lt: until },
         },
         orderBy: { createdAt: 'desc' },
         take: 50,

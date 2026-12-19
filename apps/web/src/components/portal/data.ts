@@ -1,30 +1,42 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { beginLoad, type DataState } from '@/lib/data-state'
 import { useSession } from './session'
 
 /** Workspace changes discard stale responses so one workspace never flashes another's data. */
-export function useData<T>(path: string) {
+export function useData<T>(path: string | null) {
   const { request, workspaceId } = useSession()
   const key = `${workspaceId}:${path}`
-  const [result, setResult] = useState<{ key?: string; data?: T; error?: string }>({})
+  const [result, setResult] = useState<DataState<T>>({})
   const [revision, setRevision] = useState(0)
+  const reload = useCallback(() => setRevision((n) => n + 1), [])
   useEffect(() => {
+    if (path === null) return
     let active = true
-    setResult({ key })
+    setResult((previous) => beginLoad(previous, key))
     request<T>(path)
       .then((data) => {
-        if (active) setResult({ key, data })
+        if (active) setResult({ key, data, pending: false })
       })
       .catch((error: unknown) => {
         if (active)
-          setResult({ key, error: error instanceof Error ? error.message : 'Request failed.' })
+          setResult((previous) => ({
+            ...previous,
+            key,
+            pending: false,
+            error: error instanceof Error ? error.message : 'Request failed.',
+          }))
       })
     return () => {
       active = false
     }
   }, [path, request, revision, key])
-  return { ...(result.key === key ? result : {}), reload: () => setRevision((n) => n + 1) }
+  return {
+    ...(result.key === key ? result : {}),
+    pending: result.key !== key || result.pending === true,
+    reload,
+  }
 }
 
 export interface Page<T> {

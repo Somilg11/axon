@@ -1,7 +1,7 @@
 'use client'
 import { Choice } from '@/components/ui/choice'
 import { Badge } from '@/components/ui/badge'
-import { CheckCircle2, TriangleAlert, ChartNoAxesColumn } from 'lucide-react'
+import { CheckCircle2, TriangleAlert, CircleAlert, MessagesSquare } from 'lucide-react'
 import { useState } from 'react'
 
 import type { v1 } from '@axon/contracts'
@@ -10,7 +10,17 @@ import { Button } from '@/components/ui/button'
 
 import { useData } from './data'
 
-import { DataError, ListSkeleton } from './states'
+import { DataError, UsageSkeleton } from './states'
+import { DailyBars } from './daily-bars'
+import { BotRecent } from './bot-recent'
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from '@/components/ui/sheet'
+import styles from './workspace.module.css'
 
 export function Outcome({ result: r }: { result: v1.bots.Result }) {
   return (
@@ -38,175 +48,183 @@ export function Outcome({ result: r }: { result: v1.bots.Result }) {
     </div>
   )
 }
-export function Activity({ path }: { path: string }) {
-  const [days, set] = useState('7')
-  const { data, error, reload } = useData<v1.bots.Report>(path + '/report?days=' + days)
-  const usage = useData<v1.bots.Usage>('/bots/usage?days=' + days)
-  if (usage.error) return <DataError message={usage.error} retry={usage.reload} />
-  if (error) return <DataError message={error} retry={reload} />
-  if (!data || !usage.data) return <ListSkeleton />
-  const groups = new Map<string, typeof data.recent>()
-  for (const row of data.recent) groups.set(row.session, [...(groups.get(row.session) ?? []), row])
+export function Activity({ path }: { path: string; botId?: string }) {
+  const [days, setDays] = useState('7'),
+    [inspecting, setInspecting] = useState(false)
+  const { data, error, reload, pending } = useData<v1.bots.Analytics>(
+    path + '/analytics?days=' + days,
+  )
+  const totals = data?.usage.all
   return (
-    <Panel title="Usage · selected bot">
-      <div className="mb-4 flex items-center justify-between gap-2">
+    <div data-tour="bot-usage" className="space-y-4" aria-busy={pending}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Choice
           workspace
-          label="Activity period"
+          label="Usage period"
           value={days}
-          onChange={set}
-          className="w-40"
-          options={[1, 7, 30].map((n) => ({
-            value: String(n),
-            label: n === 1 ? 'Last 24 hours' : 'Last ' + n + ' days',
-          }))}
-        />
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            reload()
-            usage.reload()
+          onChange={(value) => {
+            setInspecting(false)
+            setDays(value)
           }}
-        >
-          Refresh
-        </Button>
+          className="w-48"
+          options={[
+            { value: '1', label: 'Today · UTC' },
+            { value: '7', label: 'Last 7 UTC days' },
+            { value: '30', label: 'Last 30 UTC days' },
+          ]}
+        />
+        <div className="text-muted-foreground flex items-center gap-3 text-xs">
+          <span>{pending && data ? 'Refreshing saved activity…' : 'UTC · Includes today'}</span>
+          <Button variant="outline" size="sm" onClick={reload} disabled={pending}>
+            Refresh usage
+          </Button>
+        </div>
       </div>
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {Object.entries({
-          Messages: data.messages,
-          Answered: data.answered,
-          'Handed off': data.handoffs,
-          Failures: data.failures,
-          'Quota deferrals': data.quota,
-          'Median time': data.median === null ? '—' : data.median + ' ms',
-        }).map(([k, v]) => (
-          <div className="bg-muted/50 rounded-lg p-3" key={k}>
-            <dt className="text-muted-foreground text-xs">{k}</dt>
-            <dd className="mt-1 text-base font-medium tabular-nums">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="text-muted-foreground my-4 text-xs leading-5">
-        Unique app and test messages. Failures and quota deferrals can include local answers. Time
-        measures server processing.
-      </p>
-      <Breakdown data={usage.data} />
-      <h2 className="font-semibold">Recent conversations · latest 50 messages</h2>
-      {!data.messages && <p>No messages in this period. Try the playground.</p>}
-      {[...groups].map(([id, rows]) => (
-        <details className="border-b py-3" key={id}>
-          <summary className="cursor-pointer [overflow-wrap:anywhere]">
-            {rows[0]?.source} · {rows[0]?.question} ·{' '}
-            {rows[0]?.result.outcome === 'answered' ? 'Answered' : 'Human review'}{' '}
-            <small>
-              {rows.length} message{rows.length === 1 ? '' : 's'}
-            </small>
-          </summary>
-          {[...rows].reverse().map((row) => (
-            <article className="my-4 [overflow-wrap:anywhere]" key={row.id}>
-              <small>{new Date(row.at).toLocaleString()}</small>
-              <p>{row.question}</p>
-              <Outcome result={row.result} />
-              {row.attempts === null ? (
-                <small>Attempt history unavailable</small>
-              ) : row.attempts.length === 0 ? (
-                <small>No model calls · 0 tokens</small>
-              ) : (
-                row.attempts.map((a, index) => (
-                  <div key={index} className="mt-2 text-xs leading-5">
-                    {a.fallback ? 'Fallback' : 'Primary'} · {a.provider} / {a.model} · {a.status}
-                    <br />
-                    Input {fmt(a.input)} · Output {fmt(a.output)} · Total {fmt(a.total)}
-                    <br />
-                    Estimated provider cost {money(a.usd)} {a.rateCard && ' · Rates ' + a.rateCard}
+      {error ? (
+        <div className="min-h-[840px]">
+          <DataError message={error} retry={reload} />
+        </div>
+      ) : !data || !totals ? (
+        <UsageSkeleton />
+      ) : (
+        <>
+          <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-usage-kpis>
+            {[
+              {
+                label: 'Accepted messages',
+                value: totals.messages,
+                detail: 'Integration + Playground',
+                Icon: MessagesSquare,
+                color: 'text-cyan-300',
+              },
+              {
+                label: 'Answered',
+                value: totals.answered,
+                detail: totals.messages
+                  ? Math.round((totals.answered / totals.messages) * 100) + '% of accepted messages'
+                  : 'No accepted messages yet',
+                Icon: CheckCircle2,
+                color: 'text-emerald-300',
+              },
+              {
+                label: 'Handed off',
+                value: totals.handoffs,
+                detail: 'Needs human review',
+                Icon: TriangleAlert,
+                color: 'text-amber-300',
+              },
+              {
+                label: 'Recorded errors',
+                value: totals.failures,
+                detail: 'May overlap either outcome',
+                Icon: CircleAlert,
+                color: 'text-red-300',
+              },
+            ].map(({ label, value, detail, Icon, color }) => (
+              <div className="surface p-4" key={label}>
+                <dt className="text-muted-foreground flex items-center gap-2 text-xs">
+                  <Icon className={color} size={14} />
+                  {label}
+                </dt>
+                <dd className="mt-3 text-2xl font-medium tabular-nums">{value.toLocaleString()}</dd>
+                <p className="text-muted-foreground mt-1 text-[11px]">{detail}</p>
+              </div>
+            ))}
+          </dl>
+          <Panel title="Daily outcomes">
+            <DailyBars rows={data.daily} />
+          </Panel>
+          <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+            <Panel title="Traffic and reliability">
+              <div className="min-h-[220px]">
+                <dl className="divide-border divide-y text-xs">
+                  {data.usage.groups.map((group) => (
+                    <div
+                      key={group.source}
+                      className="flex items-center justify-between gap-2 py-3"
+                    >
+                      <dt>
+                        <Badge variant="outline">
+                          {group.source === 'Playground' ? 'Playground · test' : group.source}
+                        </Badge>
+                      </dt>
+                      <dd className="tabular-nums">{group.messages.toLocaleString()} accepted</dd>
+                    </div>
+                  ))}
+                  {[
+                    [
+                      'Median response',
+                      data.median === null ? 'Unavailable' : data.median.toLocaleString() + ' ms',
+                    ],
+                    ['Rate-limited requests', totals.limited],
+                    ['Quota deferrals', totals.quota],
+                  ].map(([label, value]) => (
+                    <div className="flex items-center justify-between gap-3 py-3" key={label}>
+                      <dt className="text-muted-foreground">{label}</dt>
+                      <dd className="tabular-nums">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </Panel>
+            <Panel title="Provider usage">
+              <dl className="divide-border min-h-[220px] divide-y text-xs">
+                {[
+                  ['Model attempts', fmt(totals.attempts)],
+                  ['Recorded fallbacks', fmt(totals.fallbacks)],
+                  ['Input / output tokens', fmt(totals.input) + ' / ' + fmt(totals.output)],
+                  ['Total provider tokens', fmt(totals.total)],
+                  ['Estimated provider cost · USD', money(totals.usd)],
+                ].map(([label, value]) => (
+                  <div className="flex items-center justify-between gap-3 py-3" key={label}>
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="text-right tabular-nums">{value}</dd>
                   </div>
-                ))
-              )}
-            </article>
-          ))}
-        </details>
-      ))}
-    </Panel>
-  )
-}
-
-const fmt = (n: number | null) => (n === null ? 'Unavailable' : n.toLocaleString())
-const money = (usd: number | null) =>
-  usd === null ? 'Unavailable' : usd === 0 ? '$0' : '$' + usd.toFixed(8)
-function Breakdown({ data }: { data: v1.bots.Usage }) {
-  const { all, groups } = data
-  const legacy = groups.filter((row) => row.source === 'Legacy').reduce((n, g) => n + g.messages, 0)
-  const current = groups.filter((row) => row.source !== 'Legacy')
-  const tests = current
-    .filter((row) => row.source === 'Playground')
-    .reduce((n, g) => n + g.messages, 0)
-  const integration = current
-    .filter((row) => row.source === 'Integration')
-    .reduce((n, g) => n + g.messages, 0)
-  const attempts = current.reduce((n, g) => n + (g.attempts ?? 0), 0)
-  return (
-    <section className="my-6 space-y-3 border-y py-4">
-      <h2 className="flex items-center gap-2 font-medium">
-        <ChartNoAxesColumn size={14} className="text-teal-300" />
-        Workspace usage · all bots
-      </h2>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <p className="rounded-lg border p-3">
-          Customer questions
-          <br />
-          <strong className="text-lg">{integration}</strong>
-        </p>
-        <p className="rounded-lg border p-3">
-          Playground tests
-          <br />
-          <strong className="text-lg">{tests}</strong>
-        </p>
-      </div>
-      {legacy > 0 && (
-        <p className="text-muted-foreground text-xs leading-5">
-          {legacy} older messages have no source or usage records. Since metering began, {attempts}{' '}
-          provider attempts were recorded{attempts === 0 ? ' · 0 tokens · $0' : ''}.
-        </p>
-      )}
-      <p>
-        {all.messages} accepted · {all.answered} answered · {all.handoffs} handed off ·{' '}
-        {all.failures} failures · {all.limited} rate limited
-      </p>
-      <p>
-        {fmt(all.attempts)} provider attempts · {all.fallbacks} recorded fallbacks
-        <br />
-        Tokens · {fmt(all.input)} input / {fmt(all.output)} output / {fmt(all.total)} total
-        <br />
-        Estimated provider cost · {money(all.usd)}
-      </p>
-      <p className="text-muted-foreground text-xs leading-5">
-        Includes tests. Rate limits count distinct blocked requests outside accepted totals. Each
-        provider call counts once, including fallback. Missing usage or rates leave totals
-        unavailable. Estimates are provider costs only. No charges.
-      </p>
-      {groups.map((g) => (
-        <details
-          key={g.botId + g.source}
-          className="border-border/60 rounded-md border p-3 text-xs [overflow-wrap:anywhere]"
-        >
-          <summary className="cursor-pointer font-medium">
-            {g.name} · {g.source} · {g.messages}{' '}
-            {g.source === 'Playground' ? 'test' : g.source === 'Legacy' ? 'message' : 'question'}
-            {g.messages === 1 ? '' : 's'}
-          </summary>
-          <p className="mt-2 leading-5">
-            {g.answered} answered · {g.handoffs} handed off · {g.failures} failures · {g.limited}{' '}
-            rate limited · {g.quota} quota deferrals
-            <br />
-            {fmt(g.attempts)} provider attempts · {g.fallbacks} recorded fallbacks
-            <br />
-            Input {fmt(g.input)} · Output {fmt(g.output)} · Total {fmt(g.total)}
-            <br />
-            Estimated provider cost {money(g.usd)}
+                ))}
+              </dl>
+            </Panel>
+          </div>
+          <p className="text-muted-foreground text-xs leading-5">
+            {data.from.slice(0, 10)} – {data.daily.at(-1)?.day} · UTC. Accepted messages include
+            test traffic. Rate limits are distinct blocked requests outside accepted totals. Errors
+            and quota deferrals may overlap outcomes. Missing provider usage or prices remain
+            unavailable; no hosted call means zero. Provider cost is an estimate, with no charges
+            here.
           </p>
-        </details>
-      ))}
-    </section>
+          <section className="surface flex min-h-[104px] flex-wrap items-center justify-between gap-3 p-4">
+            <div>
+              <h2 className="text-sm font-medium">Saved conversations</h2>
+              <p className="text-muted-foreground mt-1 text-xs">
+                Review answers, citations and actual provider/model details in an inspector.
+              </p>
+            </div>
+            <Button variant="outline" onClick={() => setInspecting(true)}>
+              Open recent conversations
+            </Button>
+          </section>
+          <Sheet open={inspecting} onOpenChange={setInspecting}>
+            <SheetContent className={styles.overlay + ' w-full overflow-y-auto p-5 sm:max-w-xl'}>
+              <SheetHeader className="p-0">
+                <SheetTitle>Saved conversations</SheetTitle>
+                <SheetDescription>
+                  Read-only history for this bot and selected UTC window.
+                </SheetDescription>
+              </SheetHeader>
+              {inspecting && (
+                <BotRecent
+                  path={path}
+                  days={Number(days)}
+                  from={data.from}
+                  through={data.through}
+                />
+              )}
+            </SheetContent>
+          </Sheet>
+        </>
+      )}
+    </div>
   )
 }
+const fmt = (value: number | null) => (value === null ? 'Unavailable' : value.toLocaleString())
+const money = (value: number | null) =>
+  value === null ? 'Unavailable' : value === 0 ? '$0' : '$' + value.toFixed(6)

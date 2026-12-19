@@ -73,7 +73,7 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
         setMfa(true)
         return
       }
-      router.replace('/conversations')
+      router.replace(signup ? '/dashboard?tour=1' : '/dashboard')
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Cannot connect. Please try again.')

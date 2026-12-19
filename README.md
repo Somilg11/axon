@@ -10,6 +10,12 @@ Investigate support tickets with read-only tools, replay the evidence, and hand 
 
 ---
 
+## Portfolio walkthrough
+
+Follow [the first-run demo guide](docs/demo.md) for signup, your own FAQ, Playground,
+server integration and usage. Run `pnpm --filter @axon/api demo:smoke` for a repeatable
+local HTTP check with automatic key revocation.
+
 ## Local support bot
 
 Use Node 22+, pnpm 11+ and local synthetic Postgres/pgvector and Redis only.
@@ -30,21 +36,20 @@ AXON_BOT_MODE=local AXON_LOCAL_DEMO=1 API_HOST=127.0.0.1 pnpm --filter @axon/api
 pnpm --filter @axon/web exec next dev --hostname 127.0.0.1 --port 3000
 ```
 
-1. Open [Sign in](http://localhost:3000/login) on **localhost**. Use the local owner
+1. Open [Sign up](http://localhost:3000/signup) for a new business, or [Sign in](http://localhost:3000/login) on **localhost**. Use the local owner
    shown there. The seeded Acme workspace named **production** is synthetic.
-2. In **Knowledge**, enter a policy title, a unique source version, today's UTC date
+2. In **Knowledge**, select **Add policy** and enter a policy title, a unique source version, today's UTC date
    and the sentence “Delivery takes 30 to 45 minutes.” without quotation marks.
    Keep IN/store. Save draft, review source and publish the reviewed draft.
-3. In **Bots**, create a bot called Basil, choose a greeting and select that published
-   version. On this checkout Basil and its example FAQ already exist. You can change
-   either setting and save. Editing requires an administrator session with workspace
+3. In **Bots**, select **New bot**, name it Basil, choose a greeting and select that published
+   version. Create your own policy and bot, or edit an existing one. Editing requires an administrator session with workspace
    write and knowledge read access. Publishing requires knowledge write access.
-4. **Playground** uses the saved settings and the same chat service with test traffic.
+4. Open a bot card to enter its dedicated **Integration**, **Usage** and **Playground** routes. **Back to dashboard** restores workspace navigation. **Configure** opens the settings sheet. Replay **Take a tour** from Overview. **Playground** uses the saved settings and the same chat service with test traffic.
    Try “How long does delivery take?” or “Where is my order ORD-2005?”.
    No key is needed. No customer system is modified.
 5. **Integration** asks for the signed-in administrator's password to issue, rotate
    or revoke a server key. Copy it once. Only a hash and display prefix are kept.
-   Switching tabs or copying dismisses the value. Rotation immediately replaces the key.
+   Leaving Integration, opening Configure or copying dismisses the value. Rotation immediately replaces the key.
 6. In another terminal, run the sample server below. Paste the key at the hidden
    prompt. Do not put it in client code, a public variable, a URL or shell history.
 
@@ -105,8 +110,8 @@ grouped for review. There is no refund, payment, notification or fulfillment act
 Each bot pins one published customer-safe document. Retrieval filters both search
 branches by tenant, workspace, document, embedding model, policy metadata and date.
 Publication is checked again before returning evidence. Re-select a new version after
-supersession. Use one short declarative FAQ sentence per Markdown section.
-Local matching is conservative and English-oriented. Multiple relevant passages,
+supersession. Use one short FAQ topic per Markdown section, including its qualifiers.
+Local matching is conservative and English-oriented. Ambiguous matching sections,
 incomplete quotations, unavailable evidence and unsupported requests go to review.
 This is extractive evidence matching, without a guarantee of semantic entailment.
 Never publish confidential internal procedures as customer-facing FAQs.

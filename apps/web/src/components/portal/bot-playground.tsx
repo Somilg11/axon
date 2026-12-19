@@ -50,7 +50,7 @@ export function Playground({ bot }: { bot: v1.bots.Bot }) {
     }
   }
   return (
-    <section className="chat-pane">
+    <section data-tour="playground" className="chat-pane">
       <header className="border-border flex items-center gap-2 border-b px-4 py-3">
         <Bot size={16} className="text-cyan-300" />
         <h2 className="font-medium">{bot.name}</h2>
@@ -121,6 +121,7 @@ export function Playground({ bot }: { bot: v1.bots.Bot }) {
       </div>
       <div className="border-border bg-card border-t p-3 sm:p-4">
         <form
+          data-tour="chat-composer"
           className="border-input bg-background flex items-end gap-2 rounded-xl border p-2 focus-within:border-violet-400"
           onSubmit={(e) => {
             e.preventDefault()

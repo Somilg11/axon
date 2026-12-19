@@ -10,7 +10,7 @@ async function proxy(request: NextRequest, context: Context) {
     return new NextResponse('Invalid origin', { status: 403 })
   const path = (await context.params).path.map(encodeURIComponent).join('/')
   const allowed =
-    /^(auth\/(me|mfa)|workspaces|dashboard|agent-capabilities|tickets|bots\/usage|bots(?:\/[a-f0-9-]{36}(?:\/(?:key|report|test))?)?|knowledge(?:\/search|\/[a-z]+_[A-Z0-9]{26}(?:\/transitions)?)?|runs(?:\/run_[0-9A-HJKMNP-TV-Z]{26}(?:\/events)?)?|conversations\/cnv_[0-9A-HJKMNP-TV-Z]{26}(?:\/unmask)?)$/
+    /^(auth\/(me|mfa|profile)|workspaces|dashboard|agent-capabilities|tickets|bots\/(?:usage|overview|activity)|bots(?:\/[a-f0-9-]{36}(?:\/(?:key|report|test|analytics))?)?|knowledge(?:\/search|\/[a-z]+_[A-Z0-9]{26}(?:\/transitions)?)?|runs(?:\/run_[0-9A-HJKMNP-TV-Z]{26}(?:\/events)?)?|conversations\/cnv_[0-9A-HJKMNP-TV-Z]{26}(?:\/unmask)?)$/
   if (!allowed.test(path)) return new NextResponse(null, { status: 404 })
   const token = (await cookies()).get('axon_session')?.value
   if (!token) return NextResponse.json({ detail: 'Sign in to your workspace.' }, { status: 401 })

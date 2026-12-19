@@ -29,7 +29,8 @@ it.skipIf(!hasDatabase)(
         {
           title: 'Delivery',
           sourceRef: 'demo-v1',
-          content: 'Delivery takes 30 to 45 minutes.',
+          content:
+            '# Delivery\nDelivery takes 30 to 45 minutes.\n\n# Pickup\nPickup is available at the front desk.',
           effectiveFrom: '2020-01-01T00:00:00.000Z',
           metadata: { docType: 'policy', jurisdiction: 'IN', productLine: 'store' },
         },

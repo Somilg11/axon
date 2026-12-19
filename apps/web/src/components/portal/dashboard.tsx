@@ -1,285 +1,206 @@
 'use client'
-
+import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import type { v1 } from '@axon/contracts'
-import { StatusPill } from '@axon/ui'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  ArrowUpRight,
+  MessagesSquare,
+  CheckCircle2,
+  TriangleAlert,
+  CircleAlert,
+} from 'lucide-react'
+import { Panel } from '@axon/ui'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Choice } from '@/components/ui/choice'
 import {
   Table,
-  TableBody,
-  TableCell,
-  TableHead,
   TableHeader,
+  TableBody,
   TableRow,
+  TableHead,
+  TableCell,
 } from '@/components/ui/table'
-import { Skeleton } from '@/components/ui/skeleton'
-import { PixelWave } from '@/components/marketing/pixel-wave'
-import { TrazoIcon, type DrawingName } from '@/components/marketing/trazo-icon'
-import { useSession } from './session'
-import { useData, type Page } from './data'
-import { DataError, DashboardSkeleton, ListSkeleton } from './states'
-import styles from './workspace.module.css'
+import { useData } from './data'
+import { DataError, DashboardSkeleton } from './states'
+import { PageHeading } from './page-heading'
+import { botPath } from '@/lib/bot-routes'
+import { TourLauncher } from './workspace-tour'
+import { BotCharts } from './overview-charts'
 
-/** Metrics, queue rows, and activity are authorized API data, never simulated performance claims. */
 export function Dashboard() {
-  const { workspaceName } = useSession()
-  const { data, error, reload } = useData<v1.runs.Dashboard>('/dashboard')
-  const queue = useData<Page<v1.runs.Ticket>>('/tickets?limit=5&status=OPEN')
-  const activity = useData<Page<v1.runs.Run>>('/runs?limit=5')
-  const tickets = data?.conversations.reduce((sum, item) => sum + item.count, 0) ?? 0
-  const open =
-    data?.conversations
-      .filter((item) => !['RESOLVED', 'CLOSED'].includes(item.status))
-      .reduce((sum, item) => sum + item.count, 0) ?? 0
-  const complete = data?.runs.find((item) => item.status === 'SHADOW_COMPLETE')?.count ?? 0
-  const metrics: Array<{ title: string; value: number; href: string; drawing: DrawingName }> = [
-    { title: 'Conversations', value: tickets, href: '/conversations', drawing: 'conversation' },
-    {
-      title: 'Open issues',
-      value: open,
-      href: '/conversations?status=OPEN',
-      drawing: 'investigate',
-    },
-    {
-      title: 'SLA risk · next hour',
-      value: data?.slaRisk ?? 0,
-      href: '/conversations?slaRisk=true',
-      drawing: 'spark',
-    },
-    {
-      title: 'Shadow runs complete',
-      value: complete,
-      href: '/runs?status=SHADOW_COMPLETE',
-      drawing: 'check',
-    },
-  ]
-  if (!data && !error) return <DashboardSkeleton />
+  const [days, setDays] = useState('7')
+  const { data, error, reload, pending } = useData<v1.bots.Overview>('/bots/overview?days=' + days)
+  const totals = data?.usage.all
   return (
-    <div className="mx-auto max-w-[1320px] p-4 sm:p-6 xl:p-8">
-      <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-muted-foreground mb-2 text-xs">{workspaceName} / overview</p>
-          <h1 className="text-2xl font-semibold tracking-[-0.04em]">Your support, in sync.</h1>
-          <p className="text-muted-foreground mt-2 text-[13px]">
-            The queue, the evidence, and what needs your attention.
-          </p>
-        </div>
-        <Button asChild variant="outline" className="border-purple-400/25">
-          <Link href="/conversations">
-            Open the queue
-            <ArrowUpRight />
-          </Link>
-        </Button>
-      </header>
-      {error && <DataError message={error} retry={reload} />}
-      <div className={styles.hero}>
-        <PixelWave className={styles.heroPixels} variant="field" />
-        <div className="relative flex items-center justify-between gap-5">
-          <div className="max-w-xl">
-            <p className={styles.welcome}>A clearer picture of every issue.</p>
-            <p className="text-muted-foreground mt-2 max-w-lg text-xs leading-6">
-              Start a shadow investigation from a conversation. Review the records behind the
-              recommendation before your team takes the next step.
-            </p>
-            <Button asChild variant="link" className="mt-3 h-auto px-0 text-purple-300">
-              <Link href="/conversations">
-                Find a conversation
-                <ArrowRight />
+    <div className="workspace-page space-y-4" aria-busy={pending}>
+      <PageHeading
+        title="Overview"
+        description="Support bot activity in this workspace."
+        action={
+          <div className="flex gap-2">
+            <TourLauncher />
+            <Button asChild>
+              <Link href="/bots">
+                Open bots <ArrowUpRight size={14} />
               </Link>
             </Button>
           </div>
-          <TrazoIcon name="human" size={80} rotate={-7} className="hidden shrink-0 sm:block" />
-        </div>
+        }
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Choice
+          workspace
+          label="Overview period"
+          value={days}
+          onChange={setDays}
+          className="w-44"
+          options={[
+            { value: '1', label: 'Today · UTC' },
+            { value: '7', label: 'Last 7 calendar days' },
+            { value: '30', label: 'Last 30 calendar days' },
+          ]}
+        />
+        <span className="text-muted-foreground text-xs">
+          UTC · Includes today{' '}
+          <Button variant="ghost" size="sm" onClick={reload} disabled={pending}>
+            {pending && data ? 'Refreshing…' : 'Refresh'}
+          </Button>
+        </span>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map((metric) => (
-          <Link key={metric.title} href={metric.href as '/conversations'} className={styles.metric}>
-            <div className="flex items-center justify-between">
-              <TrazoIcon name={metric.drawing} size={32} rotate={-5} />
-              <ArrowUpRight size={13} className="text-muted-foreground" />
-            </div>
-            <p className="mt-5 text-3xl font-medium tabular-nums tracking-tight">
-              {data ? metric.value : '…'}
-            </p>
-            <p className="text-muted-foreground mt-1.5 text-xs">{metric.title}</p>
-          </Link>
-        ))}
-      </div>
-      <div className="mt-6 grid items-start gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]">
-        <Card className="min-w-0 border-[#28232f] bg-[#0d0b11]">
-          <CardHeader className="border-border flex-row items-center justify-between gap-3 border-b py-4">
+      {error ? (
+        <DataError message={error} retry={reload} />
+      ) : !data || !totals ? (
+        <DashboardSkeleton />
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {[
+              {
+                label: 'Messages',
+                value: totals.messages,
+                Icon: MessagesSquare,
+                color: 'text-cyan-300',
+              },
+              {
+                label: 'Answered',
+                value: totals.answered,
+                Icon: CheckCircle2,
+                color: 'text-emerald-300',
+              },
+              {
+                label: 'Handed off',
+                value: totals.handoffs,
+                Icon: TriangleAlert,
+                color: 'text-amber-300',
+              },
+              { label: 'Errors', value: totals.failures, Icon: CircleAlert, color: 'text-red-300' },
+            ].map(({ label, value, Icon, color }) => (
+              <section key={label} className="surface p-4">
+                <div className="text-muted-foreground flex items-center gap-2 text-xs">
+                  <Icon size={14} className={color} />
+                  {label}
+                </div>
+                <p className="mt-3 text-2xl font-medium tabular-nums">{value.toLocaleString()}</p>
+              </section>
+            ))}
+          </div>
+          <section className="surface flex min-h-[78px] flex-wrap items-center justify-between gap-3 p-4">
             <div>
-              <CardTitle>In the queue</CardTitle>
-              <CardDescription className="mt-1.5 text-xs">
-                Recent open conversations
-              </CardDescription>
+              <h2 className="font-medium">
+                {totals.messages
+                  ? 'Saved activity in this workspace'
+                  : 'No messages in this period'}
+              </h2>
+              <p className="text-muted-foreground mt-1 text-xs">
+                {totals.messages
+                  ? 'Counts include Playground tests and Integration traffic.'
+                  : 'Start with your FAQ, then test an answer and a handoff.'}
+              </p>
             </div>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/conversations?status=OPEN">
-                View all
-                <ArrowRight />
-              </Link>
+            <Button asChild variant="outline">
+              <Link href="/knowledge">Open knowledge</Link>
             </Button>
-          </CardHeader>
-          <CardContent className="p-0">
-            {queue.error ? (
-              <div className="p-4">
-                <DataError message={queue.error} retry={queue.reload} />
+          </section>
+          <BotCharts data={data} />
+          <Panel title="Traffic and provider usage">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <p className="text-muted-foreground text-xs">Model attempts</p>
+                <p className="mt-1 font-medium">
+                  {totals.attempts === null ? 'Unavailable' : totals.attempts.toLocaleString()}
+                </p>
               </div>
-            ) : !queue.data ? (
-              <ListSkeleton />
-            ) : queue.data.data.length ? (
+              <div>
+                <p className="text-muted-foreground text-xs">Provider-reported tokens</p>
+                <p className="mt-1 font-medium">
+                  {totals.total === null ? 'Unavailable' : totals.total.toLocaleString()}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground text-xs">Estimated provider cost · USD</p>
+                <p className="mt-1 font-medium">
+                  {totals.usd === null
+                    ? 'Unavailable'
+                    : totals.usd === 0
+                      ? '$0'
+                      : '$' + totals.usd.toFixed(6)}
+                </p>
+              </div>
+            </div>
+            <p className="text-muted-foreground mt-3 text-xs leading-5">
+              Messages include Playground tests and Integration traffic. Errors overlap outcomes and
+              include local answers after provider issues. {totals.limited} distinct requests were
+              rate limited, outside accepted message totals. {totals.quota} provider quota
+              deferrals. No hosted call means zero tokens. Missing historical usage or rates stay
+              unavailable. Cost is an estimate, with no charges here.
+            </p>
+          </Panel>
+          <Panel title="Bots and traffic sources">
+            {data.usage.groups.length ? (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Conversation</TableHead>
-                    <TableHead>Priority</TableHead>
-                    <TableHead className="hidden sm:table-cell">Opened</TableHead>
+                    <TableHead>Bot</TableHead>
+                    <TableHead>Source</TableHead>
+                    <TableHead className="text-right">Messages</TableHead>
+                    <TableHead className="text-right">Answered</TableHead>
+                    <TableHead className="text-right">Handoffs</TableHead>
+                    <TableHead className="text-right">Errors</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {queue.data.data.map((ticket) => (
-                    <TableRow key={ticket.id}>
-                      <TableCell className="max-w-48">
+                  {data.usage.groups.map((row) => (
+                    <TableRow key={row.botId + row.source}>
+                      <TableCell>
                         <Link
-                          href={`/conversations/${ticket.id}`}
-                          className="block truncate text-[13px] font-medium hover:text-purple-300"
+                          className="font-medium underline-offset-4 hover:underline"
+                          href={botPath(row.botId, 'usage')}
                         >
-                          {ticket.subject ?? 'Untitled conversation'}
+                          {row.name}
                         </Link>
-                        <p className="text-muted-foreground mt-1 text-[10px]">
-                          {ticket.channel.replaceAll('_', ' ').toLowerCase()}
-                        </p>
                       </TableCell>
                       <TableCell>
-                        <StatusPill>{ticket.priority}</StatusPill>
+                        <Badge variant="outline">
+                          {row.source === 'Playground' ? 'Playground · test' : row.source}
+                        </Badge>
                       </TableCell>
-                      <TableCell className="text-muted-foreground hidden text-[11px] sm:table-cell">
-                        {new Date(ticket.openedAt).toLocaleDateString()}
-                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{row.messages}</TableCell>
+                      <TableCell className="text-right tabular-nums">{row.answered}</TableCell>
+                      <TableCell className="text-right tabular-nums">{row.handoffs}</TableCell>
+                      <TableCell className="text-right tabular-nums">{row.failures}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             ) : (
-              <Empty
-                title="A quiet queue."
-                description="No open conversations in this workspace."
-                drawing="conversation"
-              />
+              <p className="text-muted-foreground text-xs">
+                No bots yet. Publish your FAQ in Knowledge, then create a bot.
+              </p>
             )}
-          </CardContent>
-        </Card>
-        <Card className="min-w-0 border-[#28232f] bg-[#0d0b11]">
-          <CardHeader className="border-border border-b py-4">
-            <CardTitle>Recent investigations</CardTitle>
-            <CardDescription className="mt-1.5 text-xs">
-              Every run keeps its evidence.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-0">
-            {activity.error ? (
-              <div className="p-4">
-                <DataError message={activity.error} retry={activity.reload} />
-              </div>
-            ) : !activity.data ? (
-              <div className="space-y-4 p-5">
-                {[1, 2, 3].map((i) => (
-                  <Skeleton key={i} className="h-14" />
-                ))}
-              </div>
-            ) : activity.data.data.length ? (
-              <div>
-                {activity.data.data.map((run) => (
-                  <Link
-                    key={run.id}
-                    href={`/conversations/${run.conversationId}`}
-                    className="border-border hover:bg-accent/30 flex items-start gap-3 border-b p-4 transition-colors last:border-0"
-                  >
-                    <TrazoIcon name="trace" size={24} className="shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-xs font-medium">
-                          {run.category?.toLowerCase() ?? 'Classifying'}
-                        </p>
-                        <StatusPill>{run.status}</StatusPill>
-                      </div>
-                      <p className="text-muted-foreground mt-1.5 truncate text-[11px]">
-                        {run.summary ?? 'Gathering evidence…'}
-                      </p>
-                      <p className="text-muted-foreground mt-2 text-[10px]">
-                        {new Date(run.createdAt).toLocaleString()} ·{' '}
-                        {run.mode === 'demo' ? 'Demo fixture' : 'Shadow run'}
-                      </p>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <Empty
-                title="Ready when you are."
-                description="Open a conversation to start a demo or shadow investigation."
-                drawing="investigate"
-              />
-            )}
-          </CardContent>
-        </Card>
-      </div>
-      <Card className="mt-4 border-[#28232f] bg-[#0d0b11]">
-        <CardHeader className="py-4">
-          <CardTitle>Queue distribution</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            {data?.conversations.map((item) => (
-              <Link
-                href={`/conversations?status=${item.status}` as '/conversations'}
-                key={item.status}
-                className="space-y-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground text-[11px]">
-                    {item.status.replaceAll('_', ' ').toLowerCase()}
-                  </span>
-                  <span className="text-xs tabular-nums">{item.count}</span>
-                </div>
-                <div className="bg-accent h-1 overflow-hidden rounded-full">
-                  <div
-                    className="h-full rounded-full bg-purple-400/80"
-                    style={{ width: `${tickets ? (item.count / tickets) * 100 : 0}%` }}
-                  />
-                </div>
-              </Link>
-            ))}
-          </div>
-          {data && !tickets && (
-            <p className="text-muted-foreground text-xs">
-              Your workspace is ready for its first conversation.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-      <p className="text-muted-foreground/60 mt-6 text-center text-[10px]">axon · Made by Somil</p>
-    </div>
-  )
-}
-
-function Empty({
-  title,
-  description,
-  drawing,
-}: {
-  title: string
-  description: string
-  drawing: DrawingName
-}) {
-  return (
-    <div className="flex flex-col items-center px-6 py-10 text-center">
-      <TrazoIcon name={drawing} size={45} rotate={-5} />
-      <p className="mt-4 text-sm font-medium">{title}</p>
-      <p className="text-muted-foreground mt-2 max-w-xs text-xs leading-6">{description}</p>
+          </Panel>
+        </>
+      )}
     </div>
   )
 }

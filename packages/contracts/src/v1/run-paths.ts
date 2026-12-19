@@ -3,7 +3,7 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi'
 import { z } from 'zod'
 import { cursorPaginationQuery, paginated, problemDetails } from '../common/primitives.js'
 import * as runs from './run.js'
-import { registerAccount } from './auth.js'
+import { profile, registerAccount } from './auth.js'
 
 const json = (schema: z.ZodTypeAny) => ({ 'application/json': { schema } })
 const errors = Object.fromEntries(
@@ -29,7 +29,10 @@ export function registerRunPaths(registry: OpenAPIRegistry) {
     ['post', '/bots/{id}/key', bots.keyAction, bots.keyResult],
     ['post', '/bots/{id}/test', bots.message, bots.result],
     ['get', '/bots/usage', null, bots.usage],
+    ['get', '/bots/overview', null, bots.overview],
+    ['get', '/bots/activity', null, bots.activity],
     ['get', '/bots/{id}/report', null, bots.report],
+    ['get', '/bots/{id}/analytics', null, bots.analytics],
     ['post', '/chat', bots.chat, bots.result],
   ] as const)
     registry.registerPath({
@@ -39,11 +42,23 @@ export function registerRunPaths(registry: OpenAPIRegistry) {
       security: path === '/chat' ? [{ BotBearer: [] }] : security,
       request: {
         ...(path.includes('{id}') ? { params: id } : {}),
-        ...(path.endsWith('/report') || path.endsWith('/usage') ? { query: bots.days } : {}),
+        ...(path.endsWith('/overview') ? { query: bots.overviewQuery } : {}),
+        ...(path.endsWith('/analytics') ? { query: bots.analyticsQuery } : {}),
+        ...(path.endsWith('/activity') ? { query: bots.activityQuery } : {}),
+        ...(path.endsWith('/report') ? { query: bots.reportQuery } : {}),
+        ...(path.endsWith('/usage') ? { query: bots.days } : {}),
         ...(input ? { body: { required: true, content: json(input) } } : {}),
       },
       responses: { ...errors, 200: { description: 'Success', content: json(output) } },
     })
+  registry.registerPath({
+    method: 'get',
+    path: '/auth/profile',
+    tags: ['Authentication'],
+    security,
+    summary: 'Signed-in user identity, without credentials or customer records',
+    responses: { ...errors, 200: { description: 'Own profile', content: json(profile) } },
+  })
   registry.registerPath({
     method: 'post',
     path: '/auth/register',

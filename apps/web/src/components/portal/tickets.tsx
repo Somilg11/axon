@@ -186,7 +186,11 @@ export function Tickets() {
           <span>SUBJECT / CUSTOMER ISSUE</span>
           <span>PRIORITY · STATE · DIAGNOSIS</span>
         </div>
-        {!data && !error && <ListSkeleton />}
+        {!data && !error && rows.length === 0 && (
+          <div className="h-[60dvh] overflow-hidden">
+            <ListSkeleton rows={10} />
+          </div>
+        )}
         {ready && data && rows.length === 0 && (
           <EmptyView
             title={query ? 'No matches this time.' : 'Your queue is clear.'}

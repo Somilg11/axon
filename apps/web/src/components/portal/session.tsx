@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { DataError } from './states'
-import { FullScreenLoader } from '@/components/marketing/full-screen-loader'
+import { ListSkeleton } from './states'
+import { WorkspaceBootstrap } from './route-skeleton'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 
 type Workspace = { id: string; name: string }
@@ -88,8 +89,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     [workspaceId, router],
   )
-  if (loading) return <FullScreenLoader />
-  if (!user && !error) return <FullScreenLoader />
+  if (loading) return <WorkspaceBootstrap />
+  if (!user && !error)
+    return (
+      <div className="p-4">
+        <ListSkeleton />
+      </div>
+    )
   if (error || !workspaceId || !user)
     return (
       <main className="mx-auto max-w-lg p-6 pt-24">

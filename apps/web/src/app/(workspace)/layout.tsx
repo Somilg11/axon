@@ -1,3 +1,4 @@
+import { WorkspaceTour } from '@/components/portal/workspace-tour'
 import { requireSession } from '@/lib/session-server'
 import { AppShell } from '@/components/layout/app-shell'
 import { SessionProvider } from '@/components/portal/session'
@@ -7,7 +8,9 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   await requireSession()
   return (
     <SessionProvider>
-      <AppShell>{children}</AppShell>
+      <WorkspaceTour>
+        <AppShell>{children}</AppShell>
+      </WorkspaceTour>
     </SessionProvider>
   )
 }
