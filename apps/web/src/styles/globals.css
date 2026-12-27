@@ -195,7 +195,7 @@
   }
 }
 
-/* Skeletons and rows share the same scrollport, including its reserved gutter. */
+/* Column headers, skeletons and rows reserve the same scrollbar gutter, so columns line up. */
 .workspace-list-scroll {
   scrollbar-gutter: stable;
 }

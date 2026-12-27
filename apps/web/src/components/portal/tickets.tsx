@@ -175,7 +175,7 @@ export function Tickets() {
       <div>
         <div
           aria-hidden="true"
-          className="border-border text-muted-foreground hidden border-b px-2 pb-2 text-[13px] md:grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_90px_110px_100px] md:gap-4"
+          className="workspace-list-scroll border-border text-muted-foreground hidden overflow-hidden border-b px-2 pb-2 text-[13px] md:grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_90px_110px_100px] md:gap-4"
         >
           <span>Subject</span>
           <span>Diagnosis</span>
