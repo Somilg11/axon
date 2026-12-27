@@ -20,6 +20,7 @@ export async function requireSession() {
   if (!(await hasValidSession())) redirect('/login')
 }
 
-export async function redirectSignedIn() {
-  if (await hasValidSession()) redirect('/conversations')
+export async function redirectSignedIn({ tolerateOutage = false } = {}) {
+  const session = hasValidSession()
+  if (await (tolerateOutage ? session.catch(() => false) : session)) redirect('/dashboard')
 }

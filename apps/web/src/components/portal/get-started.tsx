@@ -1,154 +1,99 @@
 'use client'
+import { useState } from 'react'
 import Link from 'next/link'
 import type { v1 } from '@axon/contracts'
-import {
-  CheckCircle2,
-  ArrowUpRight,
-  BookOpen,
-  Bot,
-  MessageSquare,
-  KeyRound,
-  ChartNoAxesColumn,
-} from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { useData } from './data'
-import { DataError, ListSkeleton } from './states'
-import { PageHeading } from './page-heading'
+import { StarBot } from '@/components/ui/star-bot'
+import styles from './get-started.module.css'
 
-export function GetStarted() {
-  const { data, error, reload } = useData<v1.bots.Overview>('/bots/overview?days=7')
-  const p = data?.progress
+/** Onboarding checklist. A step is done only when saved records prove it. */
+export function SetupGuide({ progress: p }: { progress: v1.bots.Overview['progress'] }) {
   const steps = [
     {
       title: 'Publish your support FAQ',
-      Icon: BookOpen,
-      done: Boolean(p?.policies),
-      status: p?.policies ? p.policies + ' published versions' : 'No published knowledge yet',
-      text: 'Add a customer-safe FAQ with one topic per Markdown heading. Save a draft, review the full text, then publish an effective version.',
+      text: 'One topic per Markdown heading. Save a draft, review it, then publish.',
+      done: p.policies > 0,
       href: '/knowledge',
       action: 'Open knowledge',
     },
     {
-      title: 'Create and configure your bot',
-      Icon: Bot,
-      done: Boolean(p?.bots),
-      status: p?.bots ? p.bots + ' bots configured' : 'No bot created yet',
-      text: 'Give it a name, select a reply style and pin the published policy it can quote. Update that selection when you publish a new version.',
+      title: 'Create your bot',
+      text: 'Give it a name, a reply style and the published policy it may quote.',
+      done: p.bots > 0,
       href: '/bots',
       action: 'Open bots',
     },
     {
       title: 'Test an answer and a handoff',
-      Icon: MessageSquare,
-      done: Boolean(p?.testAnswers && p?.testHandoffs),
-      status: p ? p.testAnswers + ' answered tests · ' + p.testHandoffs + ' handoff tests' : '',
-      text: 'Open Playground. Ask a question supported by your FAQ, then an unsupported question. Review the exact source citation and the handoff reason. These are test messages.',
+      text: 'In Playground, ask one question your FAQ covers and one it doesn’t.',
+      done: p.testAnswers > 0 && p.testHandoffs > 0,
       href: '/bots',
-      action: 'Open Playground',
+      action: 'Choose a bot to test',
     },
     {
-      title: 'Connect your business backend',
-      Icon: KeyRound,
-      done: Boolean(p?.integration),
-      status: p?.integration
-        ? p.integration + ' accepted integration messages'
-        : p?.activeKeys
-          ? 'Key issued · no accepted integration traffic'
-          : 'No active key or accepted integration traffic',
-      text: 'In Integration, confirm your password and copy a server key once. Keep it on your authenticated backend. Send the customer, session, message UUID and question to /v1/chat. Your app renders the answer or routes the handoff.',
+      title: 'Connect your backend',
+      text: 'Create a server key under Integration and send a real question to /v1/chat.',
+      done: p.integration > 0,
       href: '/bots',
-      action: 'Open integration',
-    },
-    {
-      title: 'Review outcomes and usage',
-      Icon: ChartNoAxesColumn,
-      done: false,
-      status: 'Review at any time',
-      text: 'Overview separates Integration traffic and Playground tests. Open a bot’s Usage for conversation details, citations and model attempts. Unknown token use and provider costs remain unavailable.',
-      href: '/dashboard',
-      action: 'Open Overview',
+      action: 'Choose a bot to connect',
     },
   ] as const
+  const done = steps.filter((step) => step.done).length
+  const next = steps.findIndex((step) => !step.done)
+  const [open, setOpen] = useState(next)
+  const [showSteps, setShowSteps] = useState(next >= 0)
   return (
-    <div className="workspace-page max-w-5xl space-y-4">
-      <PageHeading
-        title="Get started"
-        description="Publish knowledge, test your bot, and connect your app."
-        action={
-          <Button asChild>
-            <Link href="/knowledge">
-              Add a policy <ArrowUpRight size={14} />
-            </Link>
-          </Button>
-        }
-      />
-      <section className="surface p-4">
-        <h2 className="font-medium">What Axon provides</h2>
-        <p className="text-muted-foreground mt-2 text-sm leading-6">
-          Your business publishes a FAQ and chooses the version a bot may use. Customers ask through
-          your backend and see a cited answer or an honest handoff in your app. Playground runs the
-          same bot path using test traffic.
-        </p>
-        <p className="text-muted-foreground mt-2 text-xs leading-5">
-          The local mode uses extractive retrieval. It does not send replies to real customers,
-          process refunds, change orders or create helpdesk tickets. Your backend authenticates each
-          customer. Provider credentials and integration keys are separate.
-        </p>
-      </section>
-      {error ? (
-        <DataError message={error} retry={reload} />
-      ) : !p ? (
-        <ListSkeleton />
-      ) : (
-        <>
-          <p className="text-muted-foreground text-xs">
-            Progress reflects all-time records in this workspace, across its bots. A key alone does
-            not confirm a working integration.
+    <section
+      data-tour="setup-guide"
+      className={styles.guide}
+      data-compact={!showSteps || undefined}
+    >
+      <header>
+        <StarBot size={62} mood={next < 0 ? 'wow' : 'happy'} />
+        <div>
+          <h2>{next < 0 ? 'Your bot is live!' : 'Get your bot live'}</h2>
+          <p>
+            {done} of {steps.length} steps done
           </p>
-          <ol className="space-y-3">
-            {steps.map((step, i) => (
-              <li key={step.title} className="surface flex gap-3 p-4">
-                <div className="border-border text-muted-foreground mt-0.5 grid size-7 shrink-0 place-items-center rounded border">
-                  {step.done ? (
-                    <CheckCircle2 size={15} className="text-emerald-300" />
-                  ) : step.Icon ? (
-                    <step.Icon size={14} />
-                  ) : (
-                    i + 1
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-medium">
-                      {i + 1}. {step.title}
-                    </h2>
-                    <Badge variant={step.done ? 'success' : 'outline'}>{step.status}</Badge>
-                  </div>
-                  <p className="text-muted-foreground mt-2 max-w-2xl text-sm leading-6">
-                    {step.text}
-                  </p>
-                  <Button asChild variant="outline" size="sm" className="mt-3">
-                    <Link href={step.href}>
-                      {step.action}
-                      <ArrowUpRight size={13} />
-                    </Link>
+          <progress max={steps.length} value={done} aria-label="Setup progress" />
+        </div>
+        {next < 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-expanded={showSteps}
+            onClick={() => setShowSteps(!showSteps)}
+          >
+            {showSteps ? 'Hide steps' : 'Show steps'}
+          </Button>
+        )}
+      </header>
+      {showSteps && (
+        <ol>
+          {steps.map((step, i) => (
+            <li key={step.title} data-done={step.done || undefined}>
+              <button
+                type="button"
+                aria-expanded={open === i}
+                onClick={() => setOpen(open === i ? -1 : i)}
+              >
+                <span>{step.done ? <Check size={13} aria-label="Done" /> : i + 1}</span>
+                <b>{step.title}</b>
+                <ChevronDown size={15} aria-hidden />
+              </button>
+              {open === i && (
+                <div>
+                  <p>{step.text}</p>
+                  <Button asChild size="sm" variant={step.done ? 'outline' : 'default'}>
+                    <Link href={step.href}>{step.action}</Link>
                   </Button>
                 </div>
-              </li>
-            ))}
-          </ol>
-        </>
+              )}
+            </li>
+          ))}
+        </ol>
       )}
-      <section className="surface text-muted-foreground p-4 text-xs leading-6">
-        <h2 className="text-foreground font-medium">A first local test</h2>
-        <p>
-          Publish “Pickup is available at the front desk.” Ask “Pickup?” in Playground. Then ask “Is
-          parking free?” and check that it hands off. Open Integration’s server request example to
-          connect your app. For the runnable local customer example, follow docs/demo.md in the
-          repository.
-        </p>
-      </section>
-    </div>
+    </section>
   )
 }

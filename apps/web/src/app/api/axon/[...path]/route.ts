@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import { type NextRequest, NextResponse } from 'next/server'
 
-import { apiBase, isPortalOrigin } from '@/lib/api-config'
+import { apiBase, forwardedClient, isPortalOrigin } from '@/lib/api-config'
 type Context = { params: Promise<{ path: string[] }> }
 
 /** Same-origin transport for the public API, including authenticated SSE. Authorization remains in Fastify. */
@@ -20,6 +20,7 @@ async function proxy(request: NextRequest, context: Context) {
   const headers = new Headers({
     authorization: `Bearer ${token}`,
     accept: request.headers.get('accept') ?? 'application/json',
+    ...forwardedClient(request.headers),
   })
   for (const name of ['x-axon-workspace', 'last-event-id', 'content-type', 'idempotency-key']) {
     const value = request.headers.get(name)

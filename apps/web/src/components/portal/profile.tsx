@@ -24,7 +24,7 @@ export function Profile() {
   return (
     <div className="workspace-page mx-auto w-full max-w-[1100px] space-y-6">
       <header>
-        <h1 className="text-base font-medium">Profile</h1>
+        <h1>Profile</h1>
         <p className="text-muted-foreground mt-1 text-xs">
           Your account and the current workspace’s activity.
         </p>

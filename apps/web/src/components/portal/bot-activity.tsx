@@ -1,7 +1,9 @@
 'use client'
-import { Choice } from '@/components/ui/choice'
+import { SegmentedControl, PERIODS, type Period } from '@/components/kit/segmented-control'
+import { StatCard } from '@/components/kit/stat-card'
+import { sharePercent } from '@/lib/cascade'
 import { Badge } from '@/components/ui/badge'
-import { CheckCircle2, TriangleAlert, CircleAlert, MessagesSquare } from 'lucide-react'
+import { CheckCircle2, CircleAlert, Headphones, MessagesSquare } from 'lucide-react'
 import { useState } from 'react'
 
 import type { v1 } from '@axon/contracts'
@@ -22,34 +24,8 @@ import {
 } from '@/components/ui/sheet'
 import styles from './workspace.module.css'
 
-export function Outcome({ result: r }: { result: v1.bots.Result }) {
-  return (
-    <div className="border-border/60 bg-muted/20 mt-2 space-y-2 rounded-lg border p-3 [overflow-wrap:anywhere]">
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <Badge variant={r.failure ? 'danger' : r.outcome === 'answered' ? 'success' : 'warning'}>
-          {r.outcome === 'answered' ? <CheckCircle2 size={12} /> : <TriangleAlert size={12} />}{' '}
-          {r.outcome === 'answered' ? 'Answered' : 'Human review'}
-        </Badge>
-        <span className="text-muted-foreground">{r.reason}</span>
-      </div>
-      <p>{r.answer}</p>
-      {r.citations.map((c) => (
-        <details key={c.chunk}>
-          <summary className="cursor-pointer text-xs underline">{c.title} · Source</summary>
-          <blockquote>{c.excerpt}</blockquote>
-          <small>
-            Version {c.version} · Passage {c.chunk}
-          </small>
-        </details>
-      ))}
-      <p className="text-muted-foreground text-xs">
-        {r.lookup} · {r.provider}
-      </p>
-    </div>
-  )
-}
 export function Activity({ path }: { path: string; botId?: string }) {
-  const [days, setDays] = useState('7'),
+  const [days, setDays] = useState<Period>('7'),
     [inspecting, setInspecting] = useState(false)
   const { data, error, reload, pending } = useData<v1.bots.Analytics>(
     path + '/analytics?days=' + days,
@@ -58,20 +34,14 @@ export function Activity({ path }: { path: string; botId?: string }) {
   return (
     <div data-tour="bot-usage" className="space-y-4" aria-busy={pending}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Choice
-          workspace
+        <SegmentedControl
           label="Usage period"
           value={days}
           onChange={(value) => {
             setInspecting(false)
             setDays(value)
           }}
-          className="w-48"
-          options={[
-            { value: '1', label: 'Today · UTC' },
-            { value: '7', label: 'Last 7 UTC days' },
-            { value: '30', label: 'Last 30 UTC days' },
-          ]}
+          options={PERIODS}
         />
         <div className="text-muted-foreground flex items-center gap-3 text-xs">
           <span>{pending && data ? 'Refreshing saved activity…' : 'UTC · Includes today'}</span>
@@ -89,47 +59,42 @@ export function Activity({ path }: { path: string; botId?: string }) {
       ) : (
         <>
           <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-usage-kpis>
-            {[
-              {
-                label: 'Accepted messages',
-                value: totals.messages,
-                detail: 'Integration + Playground',
-                Icon: MessagesSquare,
-                color: 'text-cyan-300',
-              },
-              {
-                label: 'Answered',
-                value: totals.answered,
-                detail: totals.messages
-                  ? Math.round((totals.answered / totals.messages) * 100) + '% of accepted messages'
-                  : 'No accepted messages yet',
-                Icon: CheckCircle2,
-                color: 'text-emerald-300',
-              },
-              {
-                label: 'Handed off',
-                value: totals.handoffs,
-                detail: 'Needs human review',
-                Icon: TriangleAlert,
-                color: 'text-amber-300',
-              },
-              {
-                label: 'Recorded errors',
-                value: totals.failures,
-                detail: 'May overlap either outcome',
-                Icon: CircleAlert,
-                color: 'text-red-300',
-              },
-            ].map(({ label, value, detail, Icon, color }) => (
-              <div className="surface p-4" key={label}>
-                <dt className="text-muted-foreground flex items-center gap-2 text-xs">
-                  <Icon className={color} size={14} />
-                  {label}
-                </dt>
-                <dd className="mt-3 text-2xl font-medium tabular-nums">{value.toLocaleString()}</dd>
-                <p className="text-muted-foreground mt-1 text-[11px]">{detail}</p>
-              </div>
-            ))}
+            <StatCard
+              label="Accepted messages"
+              value={totals.messages}
+              detail="Integration + Playground"
+              icon={<MessagesSquare />}
+              tone="lilac"
+              series={data.daily.map((day) => day.messages)}
+            />
+            <StatCard
+              label="Answered"
+              value={totals.answered}
+              detail={
+                totals.messages
+                  ? sharePercent(totals.answered, totals.messages) + '% of accepted messages'
+                  : 'No accepted messages yet'
+              }
+              icon={<CheckCircle2 />}
+              tone="mint"
+              series={data.daily.map((day) => day.answered)}
+            />
+            <StatCard
+              label="Handed off"
+              value={totals.handoffs}
+              detail="Needs human review"
+              icon={<Headphones />}
+              tone="peach"
+              series={data.daily.map((day) => day.handoffs)}
+            />
+            <StatCard
+              label="Recorded errors"
+              value={totals.failures}
+              detail="May overlap either outcome"
+              icon={<CircleAlert />}
+              tone="rose"
+              series={data.daily.map((day) => day.errors)}
+            />
           </dl>
           <Panel title="Daily outcomes">
             <DailyBars rows={data.daily} />

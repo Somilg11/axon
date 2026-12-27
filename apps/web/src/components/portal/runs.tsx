@@ -21,7 +21,7 @@ export function Runs() {
   const { data, error, reload } = pagination
   return (
     <div className="workspace-page">
-      <h1 className="mb-2 text-base font-medium">Run history</h1>
+      <h1 className="mb-1.5">Run history</h1>
       <p className="text-muted-foreground mb-6 text-xs">
         Every recommendation has a permanent trace.
       </p>
@@ -55,7 +55,6 @@ export function Runs() {
             <EmptyView
               title="Nothing to replay yet."
               description="Run an investigation from a conversation. Its trace will appear here."
-              drawing="trace"
             />
           )}
           {data?.data.map((run) => (

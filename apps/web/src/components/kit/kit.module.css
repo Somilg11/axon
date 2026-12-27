@@ -1,0 +1,155 @@
+.stat {
+  --tone: #d3b5fc;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 16px 16px 48px;
+  background:
+    radial-gradient(
+      ellipse 80% 70% at 50% 120%,
+      color-mix(in srgb, var(--tone) 20%, transparent),
+      transparent
+    ),
+    var(--card);
+}
+.stat[data-tone='mint'] {
+  --tone: #7ed9ae;
+}
+.stat[data-tone='peach'] {
+  --tone: #ffc889;
+}
+.stat[data-tone='rose'] {
+  --tone: #ff9db0;
+}
+.stat dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.stat dt span {
+  color: var(--tone);
+}
+.stat dt svg {
+  width: 15px;
+  height: 15px;
+}
+.stat dd {
+  margin-top: 10px;
+  font-size: 32px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.stat p {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.stat > svg {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  width: 100%;
+  height: 40px;
+}
+.stat polyline {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.stat polygon {
+  fill: var(--tone);
+  opacity: 0.13;
+}
+
+.segments {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  padding: 3px;
+  background: var(--card);
+}
+.segments label {
+  position: relative;
+}
+.segments input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.segments span {
+  display: grid;
+  min-height: 30px;
+  place-items: center;
+  border-radius: 100px;
+  padding-inline: 15px;
+  color: var(--muted-foreground);
+  font-weight: 520;
+  white-space: nowrap;
+  transition:
+    background-color 140ms,
+    color 140ms;
+}
+.segments input:hover + span {
+  color: var(--foreground);
+}
+.segments input:checked + span {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.segments input:focus-visible + span {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.thinking {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted-foreground);
+}
+.thinking span {
+  background: linear-gradient(90deg, #a9a2b5 35%, #fff 50%, #a9a2b5 65%) 0 / 250% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 1.8s linear infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 125% 0;
+  }
+  to {
+    background-position: -25% 0;
+  }
+}
+@media (max-width: 767px) {
+  .segments span {
+    min-height: 40px;
+  }
+  .stat {
+    padding: 14px 14px 44px;
+  }
+  .stat dd {
+    font-size: 27px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking span {
+    background: none;
+    color: inherit;
+  }
+}

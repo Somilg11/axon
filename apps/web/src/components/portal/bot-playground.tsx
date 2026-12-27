@@ -1,12 +1,15 @@
 'use client'
 import { useRef, useState } from 'react'
-import { ArrowUp, Plus, Bot } from 'lucide-react'
+import { ArrowUp, Plus } from 'lucide-react'
+import { StarBot } from '@/components/ui/star-bot'
+import { Thinking } from '@/components/kit/thinking'
+import { botTone } from '@/lib/bot-tone'
 import type { v1 } from '@axon/contracts'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import { useSession } from './session'
-import { Outcome } from './bot-activity'
+import { CitedAnswer } from '@/components/kit/cited-answer'
 
 /** A new chat starts a fresh test session while persisted usage and earlier conversations remain intact. */
 export function Playground({ bot }: { bot: v1.bots.Bot }) {
@@ -52,7 +55,7 @@ export function Playground({ bot }: { bot: v1.bots.Bot }) {
   return (
     <section data-tour="playground" className="chat-pane">
       <header className="border-border flex items-center gap-2 border-b px-4 py-3">
-        <Bot size={16} className="text-cyan-300" />
+        <StarBot size={30} tone={botTone(bot.id)} />
         <h2 className="font-medium">{bot.name}</h2>
         <Badge variant="outline">Test</Badge>
         <Button
@@ -78,7 +81,7 @@ export function Playground({ bot }: { bot: v1.bots.Bot }) {
       >
         {!thread.length && (
           <div className="my-auto space-y-3 py-10">
-            <Bot className="mx-auto text-cyan-300" size={26} />
+            <StarBot size={104} tone={botTone(bot.id)} className="mx-auto" />
             <h3 className="text-center text-base font-medium">Try your support bot</h3>
             <p className="text-muted-foreground mx-auto max-w-sm text-center">
               Ask about your published policy or check a synthetic order.
@@ -94,21 +97,23 @@ export function Playground({ bot }: { bot: v1.bots.Bot }) {
         )}
         {thread.map((turn) => (
           <div key={turn.requestId} className="space-y-3">
-            <p className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-xl rounded-br-sm border border-violet-400/20 bg-violet-400/15 px-3 py-2">
+            <p className="bg-primary text-primary-foreground ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm px-4 py-2 font-medium">
               {turn.question}
             </p>
             {turn.result && (
-              <div className="mr-auto max-w-[95%]">
-                <Outcome result={turn.result} />
+              <div className="mr-auto flex max-w-full items-start gap-2 sm:max-w-[92%]">
+                <StarBot
+                  size={34}
+                  tone={botTone(bot.id)}
+                  mood={turn.result.outcome === 'answered' ? 'happy' : 'wow'}
+                  className="mt-1 max-sm:hidden"
+                />
+                <CitedAnswer result={turn.result} />
               </div>
             )}
           </div>
         ))}
-        {pending && (
-          <p role="status" className="text-muted-foreground">
-            Checking your evidence…
-          </p>
-        )}
+        {pending && <Thinking label="Checking your evidence…" tone={botTone(bot.id)} />}
         {error && (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-red-300">
             <span>{error}</span>
@@ -122,7 +127,7 @@ export function Playground({ bot }: { bot: v1.bots.Bot }) {
       <div className="border-border bg-card border-t p-3 sm:p-4">
         <form
           data-tour="chat-composer"
-          className="border-input bg-background flex items-end gap-2 rounded-xl border p-2 focus-within:border-violet-400"
+          className="border-input bg-background flex items-end gap-2 rounded-2xl border p-2 focus-within:border-violet-400"
           onSubmit={(e) => {
             e.preventDefault()
             void send()

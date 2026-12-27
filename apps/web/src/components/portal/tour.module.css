@@ -1,0 +1,83 @@
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  isolation: isolate;
+  pointer-events: none;
+}
+.dim {
+  position: absolute;
+  inset: 0;
+  background: #0b0718ad;
+  backdrop-filter: blur(1.5px);
+  animation: appear 200ms ease-out;
+}
+.ring {
+  position: absolute;
+  border-radius: 20px;
+  box-shadow:
+    0 0 0 2px #d3b5fc,
+    0 0 0 7px #d3b5fc38,
+    0 0 60px 6px #a77cf070;
+  animation: pulse 2.2s ease-in-out infinite;
+}
+.card {
+  border: 1px solid #ffffff24 !important;
+  border-radius: 24px !important;
+  padding: 18px !important;
+  background: #1d1729 !important;
+  box-shadow: 0 30px 80px -20px #000c;
+}
+.top {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.bot {
+  margin: -46px 0 0 -4px;
+  filter: drop-shadow(0 8px 14px #0008);
+}
+.dots {
+  display: flex;
+  flex: 1;
+  gap: 5px;
+  padding-bottom: 8px;
+}
+.dots i {
+  height: 5px;
+  max-width: 26px;
+  flex: 1;
+  border-radius: 5px;
+  background: #ffffff24;
+  transition: background-color 200ms;
+}
+.dots i[data-done] {
+  background: #d3b5fc;
+}
+.tip {
+  border-radius: 12px;
+  padding: 9px 12px;
+  background: #ffc88917;
+  color: #ffd9ab;
+  font-size: 12px;
+  line-height: 1.5;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pulse {
+  50% {
+    box-shadow:
+      0 0 0 2px #d3b5fc,
+      0 0 0 12px #d3b5fc1c,
+      0 0 70px 10px #a77cf070;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring,
+  .dim {
+    animation: none;
+  }
+}

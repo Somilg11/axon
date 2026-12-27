@@ -1,0 +1,72 @@
+.plush {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+}
+.plush img,
+.plush svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.eyes {
+  fill: #fff3e2;
+  transform-origin: 320px 338px;
+  animation: blink 5.6s infinite;
+  animation-delay: var(--blink, 0s);
+}
+.line {
+  fill: none;
+  stroke: #fff3e2;
+  stroke-width: 11;
+  stroke-linecap: round;
+}
+.fill {
+  fill: #2a1838;
+}
+.pupils {
+  fill: #2a1838;
+}
+.tongue {
+  fill: #ff8fa8;
+}
+.zzz {
+  fill: none;
+  stroke: #d3b5fc;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: snore 3.4s ease-in-out infinite;
+}
+.cheeks {
+  fill: #ff7d9c;
+  opacity: 0.36;
+}
+@keyframes blink {
+  0%,
+  95%,
+  100% {
+    transform: none;
+  }
+  97.5% {
+    transform: scaleY(0.06);
+  }
+}
+@keyframes snore {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(-8px, 14px);
+  }
+  50% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eyes,
+  .zzz {
+    animation: none;
+  }
+}

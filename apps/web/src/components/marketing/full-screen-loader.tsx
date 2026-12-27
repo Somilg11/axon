@@ -1,4 +1,4 @@
-import { TrazoIcon } from './trazo-icon'
+import { StarBot } from '@/components/ui/star-bot'
 import { PixelWave } from './pixel-wave'
 import styles from './loading.module.css'
 
@@ -8,9 +8,7 @@ export function FullScreenLoader() {
     <div className={styles.overlay} role="status" aria-live="polite" aria-busy="true">
       <PixelWave className={styles.sweep} />
       <div className={styles.identity}>
-        <span className={styles.logo}>
-          <TrazoIcon name="mark" size={30} color="#fff" />
-        </span>
+        <StarBot size={84} mood="thinking" />
         <span className={styles.wordmark}>axon</span>
         <span className={styles.caption}>Opening your workspace</span>
       </div>

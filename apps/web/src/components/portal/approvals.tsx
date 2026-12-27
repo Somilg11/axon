@@ -127,7 +127,7 @@ export function Approvals() {
     <div className="flex h-[calc(100dvh-64px)] min-h-0 flex-col overflow-hidden">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-6 sm:px-6 xl:px-8">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Approvals</h1>
+          <h1>Approvals</h1>
           <p className="text-muted-foreground mt-1.5 text-xs">
             A decision queue for the things that need a person.
           </p>
@@ -240,7 +240,7 @@ export function Approvals() {
                     ? 'Completed decisions will appear here when live approvals are enabled.'
                     : 'Try a different search or request type.'
                 }
-                drawing="check"
+                mood="happy"
               />
             )}
           </ScrollArea>
@@ -255,7 +255,7 @@ export function Approvals() {
             <EmptyView
               title="Nothing selected."
               description="Choose a request from the inbox to review its context."
-              drawing="investigate"
+              mood="thinking"
             />
           )}
         </section>

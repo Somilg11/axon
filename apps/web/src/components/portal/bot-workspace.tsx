@@ -58,7 +58,7 @@ export function BotWorkspace({ id, children }: { id: string; children: ReactNode
   if (!bot)
     return (
       <div className="workspace-page space-y-3">
-        <h1 className="text-base font-medium">Bot unavailable</h1>
+        <h1>Bot unavailable</h1>
         <p className="text-muted-foreground text-sm">
           This bot does not exist or is unavailable in the current workspace.
         </p>

@@ -7,6 +7,24 @@ export function apiBase() {
   ).replace(/\/+$/, '')
 }
 
+/** Mirrors the API's rule so the UI never offers a form the API will reject. Set both services alike. */
+export function signupOpen(
+  value = process.env.AXON_SIGNUP_ENABLED,
+  production = process.env.NODE_ENV === 'production',
+) {
+  return value ? ['true', '1', 'yes'].includes(value) : !production
+}
+
+/**
+ * The customer's address, for the API's per-client throttling. Without it every
+ * portal user shares this server's address and one login quota. The rightmost
+ * entry is the one our own edge proxy wrote; anything left of it is caller-supplied.
+ */
+export function forwardedClient(headers: Headers): Record<string, string> {
+  const address = headers.get('x-forwarded-for')?.split(',').at(-1)?.trim()
+  return address && /^[0-9a-f.:]{2,45}$/i.test(address) ? { 'x-forwarded-for': address } : {}
+}
+
 /** A pinned external origin also works when Next runs behind a TLS-terminating proxy. */
 export function isPortalOrigin(
   origin: string | null,

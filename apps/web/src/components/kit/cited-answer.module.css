@@ -1,0 +1,120 @@
+.root {
+  --tone: #7ed9ae;
+  overflow: hidden;
+  border: 1px solid #ffffff17;
+  border-radius: 6px 18px 18px;
+  background: #1a1524;
+  overflow-wrap: anywhere;
+}
+.root[data-outcome='handoff'] {
+  --tone: #ffc889;
+}
+.root[data-outcome='failure'] {
+  --tone: #ff9d9d;
+}
+.root header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 12px 14px 0;
+  color: #a9a2b5;
+  font-size: 12px;
+}
+.root header b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 20px;
+  padding: 3px 9px;
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
+  color: var(--tone);
+  font-weight: 560;
+}
+.answer {
+  padding: 10px 14px 12px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 14px 12px;
+}
+.sources button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 30px;
+  border-radius: 20px;
+  padding: 4px 11px 4px 5px;
+  background: #ffffff0f;
+  color: #ded7e8;
+  font-size: 12px;
+  transition: background-color 140ms;
+}
+.sources button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sources button svg {
+  flex: none;
+}
+.sources button:hover,
+.sources button[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--tone) 20%, transparent);
+}
+.sources em {
+  display: grid;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tone);
+  color: #0c0913;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 620;
+}
+.passage {
+  margin: 0 14px 12px;
+  border-left: 2px solid var(--tone);
+  border-radius: 0 10px 10px 0;
+  padding: 10px 13px;
+  background: #0f0b17;
+  color: #b9b1c6;
+  white-space: pre-wrap;
+  animation: unfold 180ms ease-out;
+}
+.passage mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--tone) 24%, transparent);
+  color: #fff;
+}
+.passage small {
+  display: block;
+  margin-top: 8px;
+  color: #a9a2b5;
+  font-size: 11px;
+}
+.root footer {
+  border-top: 1px solid #ffffff12;
+  padding: 8px 14px;
+  color: #a9a2b5;
+  font-size: 11px;
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (pointer: coarse) {
+  .sources button {
+    min-height: 44px;
+  }
+}

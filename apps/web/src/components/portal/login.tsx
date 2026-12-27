@@ -12,11 +12,16 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Choice } from '@/components/ui/choice'
 import { Separator } from '@/components/ui/separator'
 import { AuthShell } from '@/components/marketing/auth-shell'
-import styles from '@/components/marketing/landing.module.css'
-import { TrazoIcon } from '@/components/marketing/trazo-icon'
+import styles from '@/components/marketing/auth.module.css'
 
 /** Separate credential and MFA steps; session tokens never enter JavaScript storage. */
-export function LoginForm({ signup = false }: { signup?: boolean }) {
+export function LoginForm({
+  signup = false,
+  signupOpen = true,
+}: {
+  signup?: boolean
+  signupOpen?: boolean
+}) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -85,21 +90,15 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
     <AuthShell>
       <Card className="rounded-none border-0 bg-transparent text-white shadow-none">
         <CardHeader className="items-center px-0 pb-7 pt-3 text-center">
-          <div className="mb-6 flex size-14 items-center justify-center rounded-2xl border border-purple-300/70 bg-[#7955d9] text-white shadow-[inset_0_1px_0_#d3c2ff88,inset_0_-4px_0_#513398,0_0_0_4px_#141217]">
-            <TrazoIcon name="mark" size={37} color="#fff" />
-          </div>
-          <p className="mb-3 font-mono text-[10px] tracking-[0.16em] text-purple-300">
-            YOUR SUPPORT WORKSPACE
-          </p>
-          <CardTitle className="text-[27px] font-semibold tracking-[-0.04em]">
+          <CardTitle className="text-[32px] font-semibold tracking-[-0.045em]">
             {mfa ? 'Verify it’s you' : signup ? 'Create your workspace' : 'Welcome back'}
           </CardTitle>
           <CardDescription className="mt-2 text-sm leading-6">
             {mfa
               ? 'Enter the six-digit code from your authenticator app.'
               : signup
-                ? 'A clearer picture of every customer issue starts here.'
-                : 'Sign in and bring your support together.'}
+                ? 'Publish a policy and test your first bot.'
+                : 'Sign in to your support workspace.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="px-0">
@@ -255,7 +254,7 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
                 )}
               </>
             )}
-            <Button type="submit" disabled={busy} className={`${styles.authSubmit} h-11 w-full`}>
+            <Button type="submit" disabled={busy} className={`${styles.submit} h-11 w-full`}>
               {busy ? (
                 <>
                   <Loader2 className="animate-spin" />
@@ -271,22 +270,24 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
           </form>
         </CardContent>
       </Card>
-      <p className="mt-6 text-center text-sm text-zinc-400">
-        {signup ? 'Already have a workspace?' : 'New to axon?'}{' '}
-        <Button asChild variant="link" className="h-auto px-1 text-purple-300">
-          <Link href={signup ? '/login' : '/signup'}>
-            {signup ? 'Sign in' : 'Create a workspace'}
-          </Link>
-        </Button>
-      </p>
+      {(signup || signupOpen) && (
+        <p className="mt-6 text-center text-sm text-zinc-400">
+          {signup ? 'Already have a workspace?' : 'New to Axon?'}{' '}
+          <Button asChild variant="link" className="h-auto px-1 text-purple-300">
+            <Link href={signup ? '/login' : '/signup'}>
+              {signup ? 'Sign in' : 'Create a workspace'}
+            </Link>
+          </Button>
+        </p>
+      )}
       <Separator className="my-6" />
-      <p className="text-center text-xs leading-6 text-zinc-500">
+      <p className="text-center text-xs leading-6 text-zinc-400">
         {signup
-          ? 'Your new workspace starts in shadow mode. No business action executes automatically.'
+          ? 'Bots are read-only. They cannot issue refunds or change an order.'
           : 'Your workspace administrator manages team access.'}
       </p>
       {!signup && process.env.NODE_ENV === 'development' && (
-        <p className="mt-5 rounded-lg border border-dashed border-[#252525] p-3 text-center text-[11px] leading-5 text-zinc-500">
+        <p className="mt-5 rounded-lg border border-dashed border-[#252525] p-3 text-center text-[11px] leading-5 text-zinc-400">
           Local demo: <code>owner@acme.test</code>
           <br />
           Password: <code>axon-dev-password</code>

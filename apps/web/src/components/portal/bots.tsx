@@ -1,5 +1,6 @@
 'use client'
-import { AxonMark } from '@/components/ui/axon-mark'
+import { StarBot } from '@/components/ui/star-bot'
+import { botTone } from '@/lib/bot-tone'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -112,7 +113,7 @@ export function Bots() {
       )}
       {!bots.data.data.length ? (
         <section data-tour="bot-empty" className="surface p-8 text-center">
-          <AxonMark size={24} className="text-muted-foreground mx-auto mb-3" />
+          <StarBot size={104} mood="sleepy" className="mx-auto mb-4" />
           <h2 className="font-medium">Your first bot starts here</h2>
           <p className="text-muted-foreground mx-auto mt-2 max-w-sm text-sm leading-6">
             {policies.length
@@ -134,20 +135,23 @@ export function Bots() {
                 key={bot.id}
                 data-tour="bot-card"
                 href={botPath(bot.id)}
-                className="surface group flex min-w-0 flex-col gap-4 p-4 transition-colors hover:border-violet-400/40 focus-visible:ring-2"
+                className="surface group flex min-w-0 flex-col gap-4 p-5 transition-colors hover:border-violet-400/40 focus-visible:ring-2"
                 aria-label={'Open ' + bot.name}
               >
                 <div className="flex items-center justify-between">
-                  <span className="border-border bg-muted/40 grid size-9 place-items-center rounded-lg border">
-                    <AxonMark size={18} className="text-primary" />
-                  </span>
+                  <StarBot
+                    size={64}
+                    tone={botTone(bot.id)}
+                    mood={effective ? undefined : 'sleepy'}
+                    className="transition-transform group-hover:-rotate-6 motion-reduce:transform-none"
+                  />
                   <ArrowUpRight
                     size={15}
                     className="text-muted-foreground group-hover:text-foreground"
                   />
                 </div>
                 <div>
-                  <h2 className="break-words text-sm font-medium">{bot.name}</h2>
+                  <h2 className="break-words text-lg font-medium tracking-tight">{bot.name}</h2>
                   <p className="text-muted-foreground mt-2 flex items-center gap-1.5 text-xs">
                     <BookOpen size={12} />
                     <span className="truncate">

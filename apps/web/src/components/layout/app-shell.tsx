@@ -32,7 +32,8 @@ import {
 import { cn } from '@/lib/utils'
 import { useSession } from '@/components/portal/session'
 import { Button } from '@/components/ui/button'
-import { TrazoIcon } from '@/components/marketing/trazo-icon'
+import { StarBot } from '@/components/ui/star-bot'
+import { TourLauncher } from '@/components/portal/workspace-tour'
 import styles from '@/components/portal/workspace.module.css'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -89,17 +90,12 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate: ()
   return (
     <div className="flex h-full flex-col p-3">
       <Link
-        href="/conversations"
+        href="/dashboard"
         onClick={onNavigate}
-        className="mb-4 flex items-center gap-2.5 px-2 py-2 text-sm font-semibold tracking-tight"
+        className="mb-4 flex items-center gap-2.5 px-2 py-2 text-xl font-semibold tracking-tighter"
       >
-        <span className={styles.brand}>
-          <TrazoIcon name="mark" size={23} color="#fff" />
-        </span>
-        axon
-        <Badge variant="outline" className="ml-auto text-[9px]">
-          WORKSPACE
-        </Badge>
+        <StarBot size={36} />
+        Axon
       </Link>
       <p className="text-muted-foreground mb-3 truncate px-3 text-[10px] font-medium tracking-widest">
         {route
@@ -125,7 +121,7 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate: ()
             asChild
             variant="ghost"
             className={cn(
-              'h-8 w-full justify-start gap-2 px-2 text-[13px]',
+              'h-9 w-full justify-start gap-2.5 px-3 text-[13px]',
               pathname.startsWith(item.href) && 'bg-accent text-foreground',
             )}
           >
@@ -143,12 +139,13 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate: ()
       <div className="mt-auto pt-8">
         <div className={styles.note}>
           <div className="relative">
+            <StarBot size={44} mood="happy" tone="mint" className="-mt-1 mb-1" />
             <p className="flex items-center gap-2 text-xs font-medium">
               <ShieldCheck className="size-3.5 text-teal-300" />
               You&apos;re in control
             </p>
             <p className="text-muted-foreground mt-2 text-[11px] leading-5">
-              Shadow agents investigate and recommend. Your team decides what happens next.
+              Bots quote your published policy. Anything else goes to your team.
             </p>
           </div>
         </div>
@@ -185,11 +182,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         Skip to content
       </a>
-      <aside className="border-border sticky top-0 hidden h-dvh w-[208px] shrink-0 border-r bg-[#0c0c0e] lg:block">
+      <aside className="border-border sticky top-0 hidden h-dvh w-[228px] shrink-0 border-r bg-[#100c19] lg:block">
         <Navigation pathname={pathname} onNavigate={() => setOpen(false)} />
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="border-border bg-background/90 sticky top-0 z-30 flex h-12 items-center gap-2 border-b px-3 backdrop-blur sm:gap-3 sm:px-4">
+        <header className="border-border bg-background/90 sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 backdrop-blur sm:gap-3 sm:px-4">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button
@@ -220,7 +217,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Badge variant="outline" className="hidden sm:inline-flex">
             SHADOW MODE
           </Badge>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <TourLauncher />
             <Badge className="hidden border-0 bg-purple-400/15 px-2.5 py-1 text-[10px] font-medium tracking-wide text-purple-300 sm:inline-flex">
               {session.user.memberships[0]?.role.replaceAll('_', ' ')}
             </Badge>

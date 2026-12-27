@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { beginLoad, type DataState } from '@/lib/data-state'
+import { beginLoad, visibleState, type DataState } from '@/lib/data-state'
 import { useSession } from './session'
 
 /** Workspace changes discard stale responses so one workspace never flashes another's data. */
@@ -33,7 +33,7 @@ export function useData<T>(path: string | null) {
     }
   }, [path, request, revision, key])
   return {
-    ...(result.key === key ? result : {}),
+    ...visibleState(result, key),
     pending: result.key !== key || result.pending === true,
     reload,
   }

@@ -87,7 +87,7 @@ export function Tickets() {
     <div className="workspace-page">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-base font-medium">Conversations</h1>
+          <h1>Conversations</h1>
           <p className="text-muted-foreground mt-1 text-xs">
             Customer issues and the evidence behind them.
           </p>
@@ -122,13 +122,13 @@ export function Tickets() {
           ))}
         </section>
       )}
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         <Input
           aria-label="Search subjects"
           value={params.get('search') ?? ''}
           onChange={(e) => change('search', e.target.value)}
           placeholder="Search subjects…"
-          className="w-full sm:w-56"
+          className="col-span-2 w-full sm:w-56"
         />
         {FILTERS.map((filter) => (
           <Choice
@@ -141,7 +141,7 @@ export function Tickets() {
               { value: '', label: `${filter.label}: all` },
               ...filter.values.map((value) => ({ value, label: value.replaceAll('_', ' ') })),
             ]}
-            className="w-full sm:w-auto sm:max-w-56"
+            className="w-full min-w-0 sm:w-auto sm:max-w-56"
           />
         ))}
         <Input
@@ -175,7 +175,7 @@ export function Tickets() {
       <div className="border-border bg-card overflow-hidden rounded-lg border">
         <div className="border-border text-muted-foreground flex justify-between border-b px-5 py-3 text-[11px]">
           <span>SUBJECT / CUSTOMER ISSUE</span>
-          <span>PRIORITY · STATE · DIAGNOSIS</span>
+          <span className="max-sm:hidden">PRIORITY · STATE · DIAGNOSIS</span>
         </div>
         <div
           key={JSON.stringify([pagination.scope, pagination.page])}

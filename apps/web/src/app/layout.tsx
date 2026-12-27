@@ -2,15 +2,15 @@ import type { Metadata, Viewport } from 'next'
 import '@/styles/globals.css'
 
 export const metadata: Metadata = {
-  title: { default: 'axon', template: '%s · axon' },
+  title: { default: 'Axon: support answers your app can cite', template: '%s · Axon' },
   description:
-    'Autonomous Experience & Resolution Network — AI agents that resolve customer issues, not just respond to them.',
+    'A support bot for your app. It answers from the policy you published, shows the source, and hands off when it cannot verify an answer.',
   robots: { index: false, follow: false },
 }
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#08090a' },
+    { media: '(prefers-color-scheme: dark)', color: '#080615' },
     { media: '(prefers-color-scheme: light)', color: '#ffffff' },
   ],
 }

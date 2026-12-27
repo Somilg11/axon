@@ -1,16 +1,29 @@
 import type { SVGProps } from 'react'
-/** Flat vector of Axon’s existing glyph, without the decorative tile. */
+import { ANTENNA_PATH, MOON_PATH, STAR_PATH } from './star-shape'
+
+/** One-colour logo. The eyes are cut out, so it works on any background and at 16px. */
 export function AxonMark({ size = 20, ...props }: SVGProps<SVGSVGElement> & { size?: number }) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 256 256"
+      viewBox="0 0 120 120"
       fill="currentColor"
       aria-hidden="true"
       {...props}
     >
-      <path d="M153 92l6-2 14-3 13-6 7-1 8-3h8l12 4 1 1 1 3v2s0 2-1 3v2l-2 2c-2 2-9 6-12 8l-3 1h-7l-2 2-4 2-3 1s-1 1-3 1h-7c-2 0-1 0-3 1l-11 5-9 2 2 3s1 2 2 2 0 1 2 3 9 4 11 6 2 1 3 2l3 3 3 4 2 2c2 1 6 3 8 3s2 2 3 2l1 2s1 1 1 3l3 12c0 2-1 2-1 3v1s-2 2-2 3h-1l-3 1h-5l-5-1-12-9c-4-2-10-7-15-10l-9-7-5-3v4c0 2 0 0 1 3s5 13 6 18l2 10c0 2 1 1 1 3l4 4 5 10c1 2 1 4 2 5v3l-2 4-3 3-3 2-4 2-3 1-1-1-4-2c-2-1-4-3-5-5l-4-6-6-14-3-10c0-2 0-1-1-3s-3-4-4-7l-3-10c0-3 0-2-1-3l-1-2s-6 8-8 13-6 11-8 15l-3 5-3 4-6 7-5 5c-1 2-2 2-2 2s-3 1-3 2h-5l-3-1s-2-4-2-6l-1-4 1-3 5-10c1-3 1-7 1-9l3-6c2-3 6-7 7-10l7-13h-14c-3 0-2 0-3 1l-6 5-2 1s-1 1-3 1l-6 1c-2 1-5 1-8 1h-7c-2 0-4 0-5-1l-2-1s-1 0-1-1-1-2-1-5v-10c0-2 1-2 1-3l2-2s1-1 3-1l8-1 4-1c4-1 17-5 21-7s2 0 4 0h7s1 0 1-1 2-1 3-2l3-4-7-6c-2-2-1-1-3-2l-10-5-6-4-4-5-3-5-1-5v-3l2-3s2-1 2-2h11l16 6 7 4 4 1 2-10-1-3c0-2-2-7-3-9v-6l1-3 4-6 3-2h4l4 1 2 1s2 2 2 3 2 2 2 3 3 5 3 8l2 11 4 6 4-2 3-3s1 0 2-2l4-10c1-2 1-1 3-3l8-11 4-3 3-1h3l12 4s1 2 2 2l1 3v4s0 2-1 3l-2 4-5 6c-3 3-8 11-10 14l-2 4z" />
+      <path
+        fillRule="evenodd"
+        d={`${STAR_PATH}M46 55a6 6 0 0 0-6 6v11a6 6 0 0 0 12 0v-11a6 6 0 0 0-6-6ZM74 55a6 6 0 0 0-6 6v11a6 6 0 0 0 12 0v-11a6 6 0 0 0-6-6Z`}
+      />
+      <path
+        d={ANTENNA_PATH}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={6}
+        strokeLinecap="round"
+      />
+      <path d={MOON_PATH} stroke="currentColor" strokeWidth={3} strokeLinejoin="round" />
     </svg>
   )
 }

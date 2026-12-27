@@ -5,7 +5,7 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #050407;
+  background: #080615;
   color: #faf8ff;
 }
 .sweep {
@@ -25,19 +25,6 @@
   align-items: center;
   flex-direction: column;
   gap: 16px;
-}
-.logo {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border: 1px solid #a98cf0;
-  border-radius: 15px;
-  background: #7955d9;
-  box-shadow:
-    inset 0 1px #d3c2ff88,
-    inset 0 -3px #513398,
-    0 0 0 4px #141217;
 }
 .wordmark {
   font-size: 22px;
