@@ -1,12 +1,11 @@
 'use client'
-import { AxonMark } from '@/components/ui/axon-mark'
+import { BotAvatar } from '@/components/ui/bot-avatar'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowUpRight, BookOpen } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import type { v1 } from '@axon/contracts'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
   DialogTrigger,
@@ -67,7 +66,7 @@ export function Bots() {
       </div>
     )
   return (
-    <div className="workspace-page space-y-4" data-tour="bots-catalog">
+    <div className="workspace-page space-y-6" data-tour="bots-catalog">
       <PageHeading
         title="Bots"
         description="Choose a bot to manage its integration, usage and Playground."
@@ -112,16 +111,15 @@ export function Bots() {
       )}
       {!bots.data.data.length ? (
         <section data-tour="bot-empty" className="surface p-8 text-center">
-          <AxonMark size={24} className="text-muted-foreground mx-auto mb-3" />
           <h2 className="font-medium">Your first bot starts here</h2>
-          <p className="text-muted-foreground mx-auto mt-2 max-w-sm text-sm leading-6">
+          <p className="text-muted-foreground mx-auto mt-2 max-w-sm text-xs leading-5">
             {policies.length
               ? 'Your published policy is ready. Choose New bot to configure it.'
               : 'Publish a policy first, then return here to create your bot.'}
           </p>
         </section>
       ) : (
-        <div className="grid min-h-[240px] gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="border-border border-t">
           {bots.data.data.map((bot) => {
             const policy = docs.data!.data.find((d) => d.id === bot.documentId)
             const effective =
@@ -134,36 +132,32 @@ export function Bots() {
                 key={bot.id}
                 data-tour="bot-card"
                 href={botPath(bot.id)}
-                className="surface group flex min-w-0 flex-col gap-4 p-4 transition-colors hover:border-violet-400/40 focus-visible:ring-2"
+                className="border-border hover:bg-secondary/60 group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 border-b px-2 py-4 transition-colors md:grid-cols-[auto_minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_auto]"
                 aria-label={'Open ' + bot.name}
               >
-                <div className="flex items-center justify-between">
-                  <span className="border-border bg-muted/40 grid size-9 place-items-center rounded-lg border">
-                    <AxonMark size={18} className="text-primary" />
+                <BotAvatar name={bot.name} size={36} />
+                <h2 className="truncate text-[15px] font-semibold tracking-tight">{bot.name}</h2>
+                <p className="min-w-0 max-md:col-span-2 max-md:col-start-2 max-md:row-start-2">
+                  <span className="block truncate">
+                    {policy?.title ?? 'Selected policy unavailable'}
                   </span>
-                  <ArrowUpRight
-                    size={15}
-                    className="text-muted-foreground group-hover:text-foreground"
-                  />
-                </div>
-                <div>
-                  <h2 className="break-words text-sm font-medium">{bot.name}</h2>
-                  <p className="text-muted-foreground mt-2 flex items-center gap-1.5 text-xs">
-                    <BookOpen size={12} />
-                    <span className="truncate">
-                      {policy?.title ?? 'Selected policy unavailable'}
-                    </span>
-                  </p>
-                </div>
-                <div className="mt-auto flex flex-wrap gap-2">
-                  <Badge variant={effective ? 'success' : 'warning'}>
+                  <span
+                    className={
+                      effective
+                        ? 'text-muted-foreground text-[13px]'
+                        : 'text-(--danger-text) text-[13px]'
+                    }
+                  >
                     {effective ? 'Published policy' : 'Policy needs review'}
-                  </Badge>
-                  <Badge variant="outline">
-                    {bot.prefix ? 'Key active' : bot.revoked ? 'Key revoked' : 'No key issued'}
-                  </Badge>
-                </div>
-                <span className="text-muted-foreground text-xs">Open integration →</span>
+                  </span>
+                </p>
+                <span className="text-muted-foreground text-[13px] max-md:col-start-2">
+                  {bot.prefix ? 'Key active' : bot.revoked ? 'Key revoked' : 'No key issued'}
+                </span>
+                <ArrowRight
+                  size={16}
+                  className="text-muted-foreground group-hover:text-foreground transition-transform group-hover:translate-x-1 motion-reduce:transform-none max-md:col-start-3 max-md:row-start-1"
+                />
               </Link>
             )
           })}

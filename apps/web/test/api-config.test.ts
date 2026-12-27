@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { isPortalOrigin, publicChatEndpoint } from '../src/lib/api-config'
+import {
+  forwardedClient,
+  isPortalOrigin,
+  publicChatEndpoint,
+  signupOpen,
+} from '../src/lib/api-config'
 
 describe('portal deployment configuration', () => {
   it('accepts only the external portal origin behind a TLS proxy', () => {
@@ -26,4 +31,21 @@ it('redirects anonymous browser requests without changing the public origin', as
   const response = middleware(request)
   expect(response.status).toBe(307)
   expect(response.headers.get('location')).toBe('https://axon.example.com/login')
+})
+
+it('closes signup in production unless enabled, matching the API', () => {
+  expect(signupOpen(undefined, true)).toBe(false)
+  expect(signupOpen('', true)).toBe(false)
+  expect(signupOpen('false', false)).toBe(false)
+  expect(signupOpen('true', true)).toBe(true)
+  expect(signupOpen(undefined, false)).toBe(true)
+})
+
+it('forwards only the address written by the nearest proxy', () => {
+  const forwarded = (value?: string) =>
+    forwardedClient(new Headers(value ? { 'x-forwarded-for': value } : {}))
+  expect(forwarded('1.1.1.1, 203.0.113.7')).toEqual({ 'x-forwarded-for': '203.0.113.7' })
+  expect(forwarded('2001:db8::1')).toEqual({ 'x-forwarded-for': '2001:db8::1' })
+  expect(forwarded('not an address')).toEqual({})
+  expect(forwarded()).toEqual({})
 })

@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import { type NextRequest, NextResponse } from 'next/server'
 
-import { apiBase, isPortalOrigin } from '@/lib/api-config'
+import { apiBase, forwardedClient, isPortalOrigin } from '@/lib/api-config'
 
 /** Keep the bearer credential in an HttpOnly cookie, never browser storage. */
 export async function POST(request: NextRequest) {
@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
   delete input.intent
   const response = await fetch(`${apiBase()}/v1/auth/${signup ? 'register' : 'login'}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...forwardedClient(request.headers) },
     body: JSON.stringify(input),
     cache: 'no-store',
     signal: AbortSignal.timeout(10_000),
@@ -60,7 +60,7 @@ export async function DELETE(request: NextRequest) {
       method: 'POST',
       signal: AbortSignal.timeout(5_000),
       redirect: 'error',
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${token}`, ...forwardedClient(request.headers) },
     }).catch(() => undefined)
   const response = new NextResponse(null, { status: 204 })
   response.cookies.delete('axon_session')

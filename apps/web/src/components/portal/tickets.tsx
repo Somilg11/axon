@@ -85,9 +85,9 @@ export function Tickets() {
   const params = new URLSearchParams(query)
   return (
     <div className="workspace-page">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-base font-medium">Conversations</h1>
+          <h1>Conversations</h1>
           <p className="text-muted-foreground mt-1 text-xs">
             Customer issues and the evidence behind them.
           </p>
@@ -102,12 +102,12 @@ export function Tickets() {
         />
       </div>
       {Boolean(capability?.fixtures?.length) && (
-        <section aria-label="Local demo" className="mb-6 grid gap-3 sm:grid-cols-2">
+        <section aria-label="Local demo" className="mb-4 grid gap-3 sm:grid-cols-2">
           {capability?.fixtures?.map((item) => (
             <Link
               key={item.id}
               href={`/conversations/${item.id}`}
-              className="border-border bg-card hover:border-primary focus-visible:ring-primary rounded-xl border p-4 focus-visible:ring-2"
+              className="border-border bg-card hover:border-input rounded-lg border p-3 transition-colors focus-visible:ring-2"
             >
               <span className="text-muted-foreground text-xs">
                 Local demo · {item.order} / {item.payment}
@@ -122,13 +122,13 @@ export function Tickets() {
           ))}
         </section>
       )}
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         <Input
           aria-label="Search subjects"
           value={params.get('search') ?? ''}
           onChange={(e) => change('search', e.target.value)}
           placeholder="Search subjects…"
-          className="w-full sm:w-56"
+          className="col-span-2 w-full sm:w-56"
         />
         {FILTERS.map((filter) => (
           <Choice
@@ -141,7 +141,7 @@ export function Tickets() {
               { value: '', label: `${filter.label}: all` },
               ...filter.values.map((value) => ({ value, label: value.replaceAll('_', ' ') })),
             ]}
-            className="w-full sm:w-auto sm:max-w-56"
+            className="w-full min-w-0 sm:w-auto sm:max-w-56"
           />
         ))}
         <Input
@@ -172,10 +172,16 @@ export function Tickets() {
         </div>
       )}
       {error && <DataError message={error} retry={reload} />}
-      <div className="border-border bg-card overflow-hidden rounded-lg border">
-        <div className="border-border text-muted-foreground flex justify-between border-b px-5 py-3 text-[11px]">
-          <span>SUBJECT / CUSTOMER ISSUE</span>
-          <span>PRIORITY · STATE · DIAGNOSIS</span>
+      <div>
+        <div
+          aria-hidden="true"
+          className="workspace-list-scroll border-border text-muted-foreground hidden overflow-hidden border-b px-2 pb-2 text-[13px] md:grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_90px_110px_100px] md:gap-4"
+        >
+          <span>Subject</span>
+          <span>Diagnosis</span>
+          <span>Priority</span>
+          <span>State</span>
+          <span>Opened</span>
         </div>
         <div
           key={JSON.stringify([pagination.scope, pagination.page])}
@@ -200,27 +206,29 @@ export function Tickets() {
               <li key={ticket.id}>
                 <Link
                   href={`/conversations/${ticket.id}`}
-                  className="border-border hover:bg-accent/40 flex w-full items-center justify-between gap-4 border-b px-5"
+                  className="border-border hover:bg-secondary/60 grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b px-2 py-2 transition-colors md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_90px_110px_100px]"
                   style={{ minHeight: ROW_HEIGHT }}
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">
                       {ticket.subject ?? 'Untitled conversation'}
                     </p>
-                    <p className="text-muted-foreground mt-1 font-mono text-[10px]">
-                      {ticket.id.slice(-10)} · {ticket.channel.replaceAll('_', ' ')} ·{' '}
-                      {new Date(ticket.openedAt).toLocaleDateString()}
+                    <p className="text-muted-foreground truncate text-[13px]">
+                      {sentence(ticket.channel)} · {ticket.id.slice(-10)}
                     </p>
                   </div>
-                  <div className="flex max-w-[42%] shrink-0 flex-wrap items-center justify-end gap-1 sm:gap-2">
-                    <span className="text-muted-foreground hidden text-[11px] lg:block">
-                      {ticket.runs[0]?.rootCause?.replaceAll('_', ' ') ??
-                        ticket.runs[0]?.category ??
-                        'Not investigated'}
-                    </span>
+                  <span className="text-muted-foreground truncate text-[13px] max-md:hidden">
+                    {sentence(
+                      ticket.runs[0]?.rootCause ?? ticket.runs[0]?.category ?? 'Not investigated',
+                    )}
+                  </span>
+                  <span className="max-md:hidden">
                     <StatusPill>{ticket.priority}</StatusPill>
-                    <StatusPill>{ticket.status}</StatusPill>
-                  </div>
+                  </span>
+                  <StatusPill>{ticket.status}</StatusPill>
+                  <span className="text-muted-foreground text-[13px] tabular-nums max-md:hidden">
+                    {new Date(ticket.openedAt).toLocaleDateString()}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -233,4 +241,10 @@ export function Tickets() {
       </p>
     </div>
   )
+}
+
+/** Stored enums read as words, not constants. */
+function sentence(value: string) {
+  const words = value.replaceAll('_', ' ').toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }

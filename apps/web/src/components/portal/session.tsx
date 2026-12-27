@@ -5,7 +5,15 @@ import { Button } from '@/components/ui/button'
 import { DataError } from './states'
 import { ListSkeleton } from './states'
 import { WorkspaceBootstrap } from './route-skeleton'
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 
 type Workspace = { id: string; name: string }
 interface User {
@@ -20,6 +28,8 @@ interface Session {
   selectWorkspace(id: string): void
   user: User
   request<T>(path: string, init?: RequestInit): Promise<T>
+  /** Last responses this tab saw, so returning to a page is instant. Never persisted. */
+  responses: Map<string, unknown>
   logout(): Promise<void>
 }
 const Context = createContext<Session | null>(null)
@@ -36,6 +46,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [workspaceId, setWorkspace] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const responses = useRef(new Map<string, unknown>()).current
   const load = useCallback(async () => {
     setError('')
     try {
@@ -68,6 +79,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [load])
   const request = useCallback(
     async <T,>(path: string, init?: RequestInit): Promise<T> => {
+      // Any write may change what other pages show, so nothing older than it is reused.
+      if (init?.method && init.method !== 'GET') responses.clear()
       const response = await fetch(`/api/axon${path}`, {
         ...init,
         headers: {
@@ -77,6 +90,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         },
       })
       if (response.status === 401) {
+        responses.clear()
         router.replace('/login')
         router.refresh()
         throw new Error('Your session expired. Please sign in again.')
@@ -87,7 +101,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       return response.json() as Promise<T>
     },
-    [workspaceId, router],
+    [workspaceId, router, responses],
   )
   if (loading) return <WorkspaceBootstrap />
   if (!user && !error)
@@ -127,9 +141,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           setWorkspace(id)
         },
         request,
+        responses,
         logout: async () => {
           const response = await fetch('/api/session', { method: 'DELETE' })
           if (!response.ok) throw new Error('Could not sign out. Please try again.')
+          responses.clear()
           setUser(null)
           setWorkspace('')
           router.replace('/')

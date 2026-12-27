@@ -37,15 +37,15 @@ export function DailyBars({ rows }: { rows: v1.bots.Analytics['daily'] }) {
       <div className="mb-3 flex min-h-[68px] flex-wrap items-center justify-between gap-2 text-xs sm:min-h-10">
         <div className="flex flex-wrap gap-3">
           <span className="flex items-center gap-1.5">
-            <i className="size-2 rounded-sm bg-emerald-400" />
+            <i className="bg-(--quoted) size-2 rounded-sm" />
             Answered
           </span>
           <span className="flex items-center gap-1.5">
-            <i className="size-2 rounded-sm bg-amber-300" />
+            <i className="bg-(--handoff) size-2 rounded-sm" />
             Handed off
           </span>
           <span className="text-muted-foreground flex items-center gap-1.5">
-            <i className="size-2 rounded-full bg-red-400" />
+            <i className="bg-(--destructive) size-2 rounded-full" />
             Errors · overlap outcomes
           </span>
         </div>
@@ -100,14 +100,14 @@ export function DailyBars({ rows }: { rows: v1.bots.Analytics['daily'] }) {
                 y={g.bottom - answered}
                 width={barWidth}
                 height={answered}
-                fill="var(--success)"
+                fill="var(--quoted)"
               />
               <rect
                 x={p.x - barWidth / 2}
                 y={g.bottom - answered - handoffs}
                 width={barWidth}
                 height={handoffs}
-                fill="var(--warning)"
+                fill="var(--handoff)"
               />
               {other > 0 && (
                 <rect

@@ -1,0 +1,147 @@
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--border);
+}
+.stat {
+  min-width: 0;
+  padding: 16px 20px;
+}
+.stat:first-child {
+  padding-left: 0;
+}
+.stat + .stat {
+  border-left: 1px solid var(--border);
+}
+.stat dt {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.stat dd {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 2px;
+  font-size: 32px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+.stat dd svg {
+  width: 100%;
+  max-width: 96px;
+  height: 26px;
+  margin-left: auto;
+}
+.stat polyline {
+  fill: none;
+  stroke: var(--foreground);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.stat p {
+  margin-top: 2px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.segments {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  border-radius: 9px;
+  padding: 2px;
+  background: var(--secondary);
+}
+.segments label {
+  color: inherit;
+  position: relative;
+}
+.segments input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.segments span {
+  display: grid;
+  min-height: 28px;
+  place-items: center;
+  border-radius: 7px;
+  padding-inline: 13px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  font-weight: 520;
+  white-space: nowrap;
+  transition: color 140ms;
+}
+.segments input:hover + span {
+  color: var(--foreground);
+}
+.segments input:checked + span {
+  color: var(--foreground);
+}
+.segments input:focus-visible + span {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.thinking {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted-foreground);
+}
+.thinking span {
+  background: linear-gradient(
+      90deg,
+      var(--muted-foreground) 35%,
+      var(--foreground) 50%,
+      var(--muted-foreground) 65%
+    )
+    0 / 250% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 1.8s linear infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 125% 0;
+  }
+  to {
+    background-position: -25% 0;
+  }
+}
+@media (max-width: 767px) {
+  .segments span {
+    min-height: 36px;
+  }
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stat,
+  .stat:first-child {
+    padding: 12px 14px;
+  }
+  .stat:nth-child(odd) {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .stat:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+  .stat dd {
+    font-size: 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking span {
+    background: none;
+    color: inherit;
+  }
+}

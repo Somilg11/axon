@@ -40,6 +40,20 @@ function serializeError(error: unknown) {
   }
 }
 
+/**
+ * Must run before `redact()`. Redaction copies an Error into a plain object with
+ * no message or stack, so a pino serializer, which runs later, has nothing left
+ * to report and every failure logs as "Unknown error thrown."
+ */
+function withSerializedErrors(object: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(object).map(([key, value]) => [
+      key,
+      value instanceof Error ? serializeError(value) : value,
+    ]),
+  )
+}
+
 const require_ = createRequire(import.meta.url)
 
 /**
@@ -69,9 +83,13 @@ export function createLogger(options: LoggerOptions): Logger {
     formatters: {
       level: (label) => ({ level: label }),
       // Ambient ids + redaction, applied to every single line.
-      log: (object) => ({ ...getContext(), ...(redact(object) as Record<string, unknown>) }),
+      log: (object) => ({
+        ...getContext(),
+        ...(redact(withSerializedErrors(object)) as Record<string, unknown>),
+      }),
     },
-    serializers: { err: serializeError, error: serializeError },
+    // Already serialized above; pino's default would append the cause to the message again.
+    serializers: { err: (error: unknown) => error },
     ...(pretty
       ? {
           transport: {

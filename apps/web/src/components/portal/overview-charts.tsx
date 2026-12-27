@@ -1,35 +1,49 @@
 import type { v1 } from '@axon/contracts'
+import Link from 'next/link'
 import { Panel } from '@axon/ui'
+import { Button } from '@/components/ui/button'
+import { OutcomeSplit } from '@/components/kit/outcome-split'
+import { Astronaut } from '@/components/ui/astronaut'
 import { DailyActivity } from './daily-activity'
-export function BotCharts({ data }: { data: v1.bots.Overview }) {
+
+/** Charts appear once there is something to chart. `widen` offers a longer period when one exists. */
+export function BotCharts({ data, widen }: { data: v1.bots.Overview; widen?: () => void }) {
   const totals = data.usage.all
-  const source = (key: 'integration' | 'playground' | 'legacy') =>
-    data.daily.reduce((n, row) => n + row[key], 0)
+  if (!totals.messages)
+    return (
+      <section
+        data-tour="cascade"
+        className="bg-secondary flex items-center justify-between gap-6 rounded-xl px-6 py-8"
+      >
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">No questions in this period</h2>
+          <p className="text-muted-foreground mt-1 max-w-md">
+            Once customers ask something, this shows how much your policy answered and how much went
+            to your team.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {widen && (
+              <Button variant="outline" onClick={widen}>
+                Show last 30 days
+              </Button>
+            )}
+            <Button asChild variant="outline">
+              <Link href="/bots">Ask a test question</Link>
+            </Button>
+          </div>
+        </div>
+        <Astronaut asleep className="mr-6 max-sm:hidden" />
+      </section>
+    )
   return (
-    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)] [&>*]:min-w-0">
+    <div className="grid gap-x-12 gap-y-8 lg:grid-cols-2">
+      <div data-tour="cascade">
+        <Panel title="Where questions stop">
+          <OutcomeSplit answered={totals.answered} handoffs={totals.handoffs} />
+        </Panel>
+      </div>
       <Panel title="Daily activity">
         <DailyActivity rows={data.daily} />
-      </Panel>
-      <Panel title="Outcomes and traffic">
-        <dl className="divide-border divide-y text-sm">
-          {[
-            { label: 'Answered', value: totals.answered, color: 'text-emerald-300' },
-            { label: 'Handed off', value: totals.handoffs, color: 'text-amber-300' },
-            { label: 'Recorded errors', value: totals.failures, color: 'text-red-300' },
-            { label: 'Integration', value: source('integration'), color: '' },
-            { label: 'Playground · test', value: source('playground'), color: '' },
-            { label: 'Legacy · unknown source', value: source('legacy'), color: '' },
-          ].map((row) => (
-            <div key={row.label} className="flex items-center justify-between gap-2 py-2">
-              <dt className="text-muted-foreground text-xs">{row.label}</dt>
-              <dd className={'tabular-nums ' + row.color}>{row.value.toLocaleString()}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="text-muted-foreground mt-3 text-xs leading-5">
-          Answered and handed off partition {totals.messages} accepted messages. Errors may overlap
-          either outcome. Traffic counts include test messages.
-        </p>
       </Panel>
     </div>
   )

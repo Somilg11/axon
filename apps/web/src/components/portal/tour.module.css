@@ -1,0 +1,62 @@
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  isolation: isolate;
+  pointer-events: none;
+}
+.dim {
+  position: absolute;
+  inset: 0;
+  background: #07040fb8;
+  backdrop-filter: blur(1px);
+  animation: appear 180ms ease-out;
+}
+.ring {
+  position: absolute;
+  border-radius: 9px;
+  box-shadow: 0 0 0 3px var(--brand);
+  animation: appear 180ms ease-out;
+}
+.card {
+  gap: 12px !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  padding: 18px !important;
+  background: var(--popover) !important;
+  box-shadow: 0 24px 60px -16px #000c;
+  transition:
+    left 260ms var(--ease-glide),
+    top 260ms var(--ease-glide);
+}
+.top {
+  display: grid;
+  gap: 7px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.top i {
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--input);
+}
+.top b {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  transform-origin: left;
+  transition: transform 260ms var(--ease-glide);
+}
+.tip {
+  border-left: 2px solid var(--input);
+  padding-left: 9px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

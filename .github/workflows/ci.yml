@@ -164,6 +164,12 @@ jobs:
         if: steps.level.outputs.lint == 'true'
         run: pnpm --filter @axon/tools check:registry
 
+      # Critical only: the remaining high findings are in build-time tooling or have
+      # no fix in the major we use, and a permanently red gate is one people ignore.
+      - name: Dependency audit
+        if: steps.level.outputs.lint == 'true'
+        run: pnpm audit --prod --audit-level critical
+
       # ── staging and above ────────────────────────────────────────────────
       - name: Build
         if: steps.level.outputs.build == 'true'

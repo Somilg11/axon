@@ -21,7 +21,7 @@ export function Runs() {
   const { data, error, reload } = pagination
   return (
     <div className="workspace-page">
-      <h1 className="mb-2 text-base font-medium">Run history</h1>
+      <h1 className="mb-1.5">Run history</h1>
       <p className="text-muted-foreground mb-6 text-xs">
         Every recommendation has a permanent trace.
       </p>
@@ -55,25 +55,24 @@ export function Runs() {
             <EmptyView
               title="Nothing to replay yet."
               description="Run an investigation from a conversation. Its trace will appear here."
-              drawing="trace"
             />
           )}
           {data?.data.map((run) => (
             <Link
               key={run.id}
               href={`/conversations/${run.conversationId}?run=${run.id}`}
-              className="border-border hover:bg-accent/40 flex items-center justify-between gap-4 border-b px-2 py-4 text-xs"
+              className="border-border hover:bg-secondary/60 flex items-center justify-between gap-4 border-b px-2 py-3 transition-colors"
             >
               <div>
                 <p className="font-medium">
-                  {run.category ?? 'Shadow'} · {run.mode.toUpperCase()}
+                  {sentence(run.category ?? 'Shadow')} {run.mode.toLowerCase()}
                 </p>
-                <p className="text-muted-foreground mt-1">
-                  {run.rootCause?.replaceAll('_', ' ') ??
-                    run.summary ??
-                    'Investigation in progress'}
+                <p className="text-[13px]">
+                  {run.rootCause
+                    ? sentence(run.rootCause)
+                    : (run.summary ?? 'Investigation in progress')}
                 </p>
-                <p className="text-muted-foreground mt-2 font-mono text-[10px]">
+                <p className="text-muted-foreground text-[13px]">
                   {run.id.slice(-10)} · {run.tokenCount} tokens · {run.costCredits.toFixed(4)}{' '}
                   credits
                 </p>
@@ -86,4 +85,10 @@ export function Runs() {
       </Panel>
     </div>
   )
+}
+
+/** Stored enums read as words, not constants. */
+function sentence(value: string) {
+  const words = value.replaceAll('_', ' ').toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }

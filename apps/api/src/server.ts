@@ -105,7 +105,7 @@ export async function buildServer(services: AxonServices, logger: Logger) {
     // migrating today needs a cast that would silently break on the upgrade
     // that makes it mandatory. Revisit at Fastify 6.
     disableRequestLogging: true,
-    trustProxy: true,
+    trustProxy: services.env.TRUST_PROXY,
     bodyLimit: 1_048_576, // 1 MiB. Attachments go to object storage, not JSON.
     ajv: { customOptions: { removeAdditional: false, allErrors: true } },
   })

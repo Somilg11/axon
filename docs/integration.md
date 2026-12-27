@@ -151,7 +151,9 @@ A successful HTTP response contains `outcome`, `answer`, `reason`, `lookup`,
 | **429 / transient 5xx / timeout** | Honor `Retry-After` when present. Retry a small bounded number of times with backoff and **the identical payload and UUID**, then hand off if still unavailable. |
 
 The current bot limit is 30 accepted messages per rolling minute across Integration
-and Playground, with a separate API request limit. A busy bot may also return 429.
+and Playground, with a separate API request limit. A bot answers up to four messages
+at once, one at a time per conversation; beyond that it returns 429 with a short
+`Retry-After`.
 Successful replays return the stored response and do not count as another
 accepted message. Keep customer and thread mappings server-owned; never let a
 browser choose someone else’s account or a bot credential.
