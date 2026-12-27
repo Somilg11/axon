@@ -1,11 +1,10 @@
-import type { BotTone } from '@/lib/bot-tone'
-import { StarBot } from '@/components/ui/star-bot'
+import { AstronautHelmet } from '@/components/ui/astronaut'
 import styles from './kit.module.css'
 
-export function Thinking({ label, tone }: { label: string; tone?: BotTone }) {
+export function Thinking({ label }: { label: string }) {
   return (
     <p role="status" className={styles.thinking}>
-      <StarBot size={34} mood="thinking" tone={tone} />
+      <AstronautHelmet size={24} thinking />
       <span>{label}</span>
     </p>
   )

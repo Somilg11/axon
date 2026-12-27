@@ -73,7 +73,7 @@ export function BotForm({
         version.
       </p>
       {error && (
-        <p role="alert" className="text-sm text-red-300">
+        <p role="alert" className="text-(--danger-text) text-sm">
           {error}
         </p>
       )}

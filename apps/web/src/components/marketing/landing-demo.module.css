@@ -3,13 +3,13 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
-  margin-bottom: 34px;
+  margin-bottom: 22px;
 }
 .tabs button {
-  height: 46px;
+  height: 36px;
   border-radius: 32px;
-  padding: 0 22px;
-  font-size: 18px;
+  padding: 0 16px;
+  font-size: 14px;
   font-weight: 550;
   letter-spacing: -0.025em;
   cursor: pointer;
@@ -24,9 +24,9 @@
 }
 .window {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr) 280px;
-  max-width: 1080px;
-  min-height: 440px;
+  grid-template-columns: 168px minmax(0, 1fr) 250px;
+  max-width: 960px;
+  min-height: 300px;
   margin: auto;
   overflow: hidden;
   border-radius: 16px;
@@ -35,7 +35,7 @@
     0 0 0 1px #0003,
     0 40px 70px -24px #6b350080;
   color: #ebe7f1;
-  font-size: 15px;
+  font-size: 13px;
   text-align: left;
 }
 .sidebar {
@@ -70,7 +70,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 54px;
+  height: 44px;
   border-bottom: 1px solid #ffffff14;
   padding: 0 20px;
   font-weight: 570;
@@ -87,15 +87,15 @@
 .thread {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 28px 24px;
+  gap: 12px;
+  padding: 20px 18px;
   animation: arrive 260ms ease-out;
 }
 .question {
   align-self: flex-end;
   max-width: 85%;
   border-radius: 16px 16px 4px;
-  padding: 11px 16px;
+  padding: 8px 13px;
   background: #d3b5fc;
   color: #0c0913;
   font-weight: 520;
@@ -104,7 +104,7 @@
   max-width: 440px;
   border: 1px solid #ffffff1c;
   border-radius: 16px 16px 16px 4px;
-  padding: 16px 18px;
+  padding: 11px 14px;
   background: #211d28;
 }
 .answer b {
@@ -127,8 +127,8 @@
   font-style: normal;
 }
 .answer p {
-  margin: 10px 0;
-  font-size: 16px;
+  margin: 6px 0;
+  font-size: 14px;
 }
 .policy {
   border-left: 1px solid #ffffff14;
@@ -138,7 +138,7 @@
   border-radius: 12px;
   padding: 12px 14px;
   color: #a9a2b5;
-  font-size: 14px;
+  font-size: 13px;
   transition:
     background-color 200ms,
     color 200ms;
@@ -146,7 +146,7 @@
 .policy h3 {
   margin-bottom: 6px;
   color: #ebe7f1;
-  font-size: 15px;
+  font-size: 13px;
   letter-spacing: -0.01em;
 }
 .policy > div[data-match] {
@@ -177,7 +177,6 @@
     border-left: 0;
   }
   .tabs button {
-    padding: 0 14px;
-    font-size: 16px;
+    height: 42px;
   }
 }

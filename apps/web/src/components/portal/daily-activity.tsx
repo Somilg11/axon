@@ -34,9 +34,9 @@ export function DailyActivity({ rows }: { rows: v1.bots.Overview['daily'] }) {
   ]
   return (
     <div ref={container} data-tour="overview-chart" className="min-w-0">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[13px]">
         <span className="text-muted-foreground flex items-center gap-2">
-          <span className="bg-primary size-2 rounded-full" />
+          <span className="bg-brand size-2 rounded-full" />
           Accepted messages · UTC
         </span>
         <span className="min-h-5 tabular-nums">
@@ -60,8 +60,8 @@ export function DailyActivity({ rows }: { rows: v1.bots.Overview['daily'] }) {
         </desc>
         <defs>
           <linearGradient id={id + '-area'} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--primary)" stopOpacity=".18" />
-            <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
+            <stop offset="0%" stopColor="var(--brand)" stopOpacity=".18" />
+            <stop offset="100%" stopColor="var(--brand)" stopOpacity="0" />
           </linearGradient>
         </defs>
         {geometry.points.length > 1 && (
@@ -109,8 +109,8 @@ export function DailyActivity({ rows }: { rows: v1.bots.Overview['daily'] }) {
           <polyline
             points={geometry.points.map((p) => p.x + ',' + p.y).join(' ')}
             fill="none"
-            stroke="var(--primary)"
-            strokeWidth="2.5"
+            stroke="var(--brand)"
+            strokeWidth="1.75"
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
           />
@@ -121,7 +121,7 @@ export function DailyActivity({ rows }: { rows: v1.bots.Overview['daily'] }) {
             x2={point.x}
             y1={geometry.top}
             y2={geometry.bottom}
-            stroke="var(--primary)"
+            stroke="var(--brand)"
             strokeOpacity=".3"
             strokeDasharray="3 3"
           />
@@ -132,7 +132,7 @@ export function DailyActivity({ rows }: { rows: v1.bots.Overview['daily'] }) {
               cx={p.x}
               cy={p.y}
               r={i === active ? 5 : geometry.points.length === 1 ? 4 : 3}
-              fill="var(--primary)"
+              fill="var(--brand)"
               stroke="var(--card)"
               strokeWidth="2"
             />

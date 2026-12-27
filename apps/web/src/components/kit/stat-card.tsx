@@ -1,42 +1,33 @@
-import type { ReactNode } from 'react'
 import styles from './kit.module.css'
 
-/** One number, what it means, and its shape over the selected days. */
+/** One number and what it means, with its shape over the period once there is one. */
 export function StatCard({
   label,
   value,
   detail,
-  icon,
-  tone,
   series,
 }: {
   label: string
   value: number
   detail: string
-  icon: ReactNode
-  tone: 'lilac' | 'mint' | 'peach' | 'rose'
   series: number[]
 }) {
-  const max = Math.max(1, ...series)
-  const points = series.map((n, i) => [
-    series.length > 1 ? (i / (series.length - 1)) * 100 : 50,
-    30 - (n / max) * 26,
-  ])
-  const line = points.map(([x, y]) => `${x},${y}`).join(' ')
+  const max = Math.max(...series, 0)
+  const line = series
+    .map((n, i) => `${(i / Math.max(1, series.length - 1)) * 100},${27 - (n / (max || 1)) * 24}`)
+    .join(' ')
   return (
-    <div className={styles.stat} data-tone={tone}>
-      <dt>
-        <span>{icon}</span>
-        {label}
-      </dt>
-      <dd>{value.toLocaleString()}</dd>
+    <div className={styles.stat}>
+      <dt>{label}</dt>
+      <dd>
+        {value.toLocaleString()}
+        {max > 0 && series.length > 1 && (
+          <svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
+            <polyline points={line} />
+          </svg>
+        )}
+      </dd>
       <p>{detail}</p>
-      {points.length > 1 && (
-        <svg viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
-          <polygon points={`0,32 ${line} 100,32`} />
-          <polyline points={line} />
-        </svg>
-      )}
     </div>
   )
 }

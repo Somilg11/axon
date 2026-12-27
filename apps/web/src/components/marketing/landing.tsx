@@ -1,11 +1,11 @@
 import Link from 'next/link'
 import { ArrowRight, ArrowUpRight, BookOpenCheck, Headphones, MessagesSquare } from 'lucide-react'
-import { StarBot } from '@/components/ui/star-bot'
+import { Astronaut, AstronautHelmet } from '@/components/ui/astronaut'
 import { AnswerCascade } from '@/components/kit/answer-cascade'
 import { AnswerFlow } from './answer-flow'
-import { HeroCrew } from './hero-crew'
+import { HeroScene } from './hero-scene'
 import { LandingDemo } from './landing-demo'
-import { Plush, type PlushMood, type PlushTone } from './plush'
+import { MoonPhase } from './moon-phase'
 import {
   EvidenceVisual,
   KeyVisual,
@@ -42,28 +42,20 @@ const FEATURES = [
   },
 ]
 
-const STEPS: ReadonlyArray<{ tone: PlushTone; mood: PlushMood; title: string; text: string }> = [
+const STEPS = [
   {
-    tone: 'peach',
-    mood: 'joy',
     title: 'Publish',
     text: 'Paste your FAQ, one topic per heading. Review it, publish it.',
   },
   {
-    tone: 'lilac',
-    mood: 'happy',
     title: 'Create',
     text: 'Name a bot, pick its tone, pin the policy it may quote.',
   },
   {
-    tone: 'mint',
-    mood: 'wink',
     title: 'Test',
     text: 'Ask one thing it knows and one it doesn’t. See both outcomes.',
   },
   {
-    tone: 'sky',
-    mood: 'curious',
     title: 'Connect',
     text: 'Copy a key to your backend and send the first real question.',
   },
@@ -99,7 +91,7 @@ export function Landing({ signupOpen }: { signupOpen: boolean }) {
       <div className={styles.hero}>
         <header className={styles.header}>
           <Link href="/" className={styles.logo} aria-label="Axon home">
-            <StarBot size={38} />
+            <AstronautHelmet size={30} />
             Axon
           </Link>
           <nav aria-label="Main navigation" className={styles.nav}>
@@ -138,7 +130,7 @@ export function Landing({ signupOpen }: { signupOpen: boolean }) {
         <div className={styles.moon} aria-hidden="true">
           <img src="/moon.webp" alt="" width={2000} height={667} fetchPriority="high" />
         </div>
-        <HeroCrew />
+        <HeroScene />
       </div>
 
       <main id="main">
@@ -154,7 +146,7 @@ export function Landing({ signupOpen }: { signupOpen: boolean }) {
         <section id="features" className={styles.dark}>
           <div className={styles.heading}>
             <h2>
-              Meet the crew <span>behind every answer.</span>
+              From question to answer, <span>one phase at a time.</span>
             </h2>
             <p>Three checks, then a quote or a person. Nothing in between.</p>
           </div>
@@ -245,17 +237,9 @@ export function Landing({ signupOpen }: { signupOpen: boolean }) {
           </div>
           <ol className={styles.steps}>
             {STEPS.map((step, i) => (
-              <li key={step.title} data-tone={step.tone}>
-                <Plush
-                  tone={step.tone}
-                  mood={step.mood}
-                  look={i % 2 ? -0.4 : 0.4}
-                  className={styles.stepBot}
-                />
-                <h3>
-                  <span>{i + 1}</span>
-                  {step.title}
-                </h3>
+              <li key={step.title}>
+                <MoonPhase phase={(i + 1) / STEPS.length} className={styles.stepMoon} />
+                <h3>{step.title}</h3>
                 <p>{step.text}</p>
               </li>
             ))}
@@ -276,13 +260,17 @@ export function Landing({ signupOpen }: { signupOpen: boolean }) {
             )}
           </div>
           {!signupOpen && <p className={styles.fine}>New workspaces are by invitation for now.</p>}
-          <Plush tone="lilac" look={-1} className={styles.closingBot} />
-          <Plush tone="peach" mood="sleepy" className={styles.closingFriend} />
+          <div className={styles.closingRim}>
+            <Astronaut asleep className={styles.resting} />
+          </div>
+          <div className={styles.closingMoon} aria-hidden="true">
+            <img src="/moon.webp" alt="" width={2000} height={667} loading="lazy" />
+          </div>
         </section>
       </main>
       <footer className={styles.footer}>
         <span className={styles.logo}>
-          <StarBot size={28} />
+          <AstronautHelmet size={24} />
           Axon
         </span>
         <p>Customer support answers your app can cite.</p>

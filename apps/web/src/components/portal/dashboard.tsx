@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import type { v1 } from '@axon/contracts'
-import { ArrowUpRight, MessagesSquare, CheckCircle2, Headphones, CircleAlert } from 'lucide-react'
+import kit from '@/components/kit/kit.module.css'
 import { Panel } from '@axon/ui'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -29,16 +29,14 @@ export function Dashboard() {
   const { data, error, reload, pending } = useData<v1.bots.Overview>('/bots/overview?days=' + days)
   const totals = data?.usage.all
   return (
-    <div className="workspace-page space-y-4" aria-busy={pending}>
+    <div className="workspace-page space-y-8" aria-busy={pending}>
       <PageHeading
         title="Overview"
         description="Support bot activity in this workspace."
         action={
           <div className="flex gap-2">
             <Button asChild>
-              <Link href="/bots">
-                Open bots <ArrowUpRight size={14} />
-              </Link>
+              <Link href="/bots">Open bots</Link>
             </Button>
           </div>
         }
@@ -64,41 +62,33 @@ export function Dashboard() {
       ) : (
         <>
           <SetupGuide progress={data.progress} />
-          <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <dl className={kit.stats}>
             <StatCard
-              label="Messages"
+              label="Questions"
               value={totals.messages}
               detail="App and Playground"
-              icon={<MessagesSquare />}
-              tone="lilac"
               series={data.daily.map((day) => day.messages)}
             />
             <StatCard
               label="Answered"
               value={totals.answered}
-              detail={sharePercent(totals.answered, totals.messages) + '% of messages'}
-              icon={<CheckCircle2 />}
-              tone="mint"
+              detail={sharePercent(totals.answered, totals.messages) + '% of questions'}
               series={data.daily.map((day) => day.answered)}
             />
             <StatCard
               label="Handed off"
               value={totals.handoffs}
-              detail={sharePercent(totals.handoffs, totals.messages) + '% of messages'}
-              icon={<Headphones />}
-              tone="peach"
+              detail={sharePercent(totals.handoffs, totals.messages) + '% of questions'}
               series={data.daily.map((day) => day.handoffs)}
             />
             <StatCard
               label="Errors"
               value={totals.failures}
               detail="Can overlap an outcome"
-              icon={<CircleAlert />}
-              tone="rose"
               series={data.daily.map((day) => day.errors)}
             />
           </dl>
-          <BotCharts data={data} />
+          <BotCharts data={data} widen={days === '30' ? undefined : () => setDays('30')} />
           <Panel title="Traffic and provider usage">
             <div className="grid gap-4 sm:grid-cols-3">
               <div>

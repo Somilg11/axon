@@ -32,6 +32,8 @@ const config: NextConfig = {
   // Nothing uses the optimizer, and it has been a remote-code-execution target.
   images: { unoptimized: true },
   reactStrictMode: true,
+  // Pages hold no data, only client components that ask the API. Reusing them makes tabs instant.
+  experimental: { staleTimes: { dynamic: 300 } },
   // Builds must not replace manifests that a running development server is using.
   distDir: process.env.NODE_ENV === 'development' ? '.next-dev' : '.next',
   // Workspace packages ship TypeScript source rather than a build step, so Next

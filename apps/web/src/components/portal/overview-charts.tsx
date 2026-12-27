@@ -1,60 +1,50 @@
 import type { v1 } from '@axon/contracts'
-import { BookOpenCheck, Headphones, MessagesSquare } from 'lucide-react'
+import Link from 'next/link'
 import { Panel } from '@axon/ui'
-import { AnswerCascade } from '@/components/kit/answer-cascade'
+import { Button } from '@/components/ui/button'
+import { OutcomeSplit } from '@/components/kit/outcome-split'
+import { Astronaut } from '@/components/ui/astronaut'
 import { DailyActivity } from './daily-activity'
 
-export function BotCharts({ data }: { data: v1.bots.Overview }) {
+/** Charts appear once there is something to chart. `widen` offers a longer period when one exists. */
+export function BotCharts({ data, widen }: { data: v1.bots.Overview; widen?: () => void }) {
   const totals = data.usage.all
-  const source = (key: 'integration' | 'playground' | 'legacy') =>
-    data.daily.reduce((n, row) => n + row[key], 0)
-  const sources = [
-    { label: 'Your app', value: source('integration') },
-    { label: 'Playground tests', value: source('playground') },
-    { label: 'Unknown source', value: source('legacy') },
-  ].filter((row, i) => i < 2 || row.value > 0)
-  return (
-    <>
-      <section data-tour="cascade" className="surface p-4 sm:p-6">
-        <h2 className="mb-5 text-lg font-medium tracking-tight">Where questions stop</h2>
-        <AnswerCascade
-          input={{
-            title: 'Questions',
-            subtitle: `${totals.messages.toLocaleString()} in this period`,
-            icon: <MessagesSquare />,
-            children: (
-              <dl className="space-y-2">
-                {sources.map((row) => (
-                  <div key={row.label} className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">{row.label}</dt>
-                    <dd className="tabular-nums">{row.value.toLocaleString()}</dd>
-                  </div>
-                ))}
-              </dl>
-            ),
-          }}
-          tiers={[
-            {
-              name: 'Answered',
-              detail: 'Quoted from your policy',
-              count: totals.answered,
-              tone: 'mint',
-              icon: <BookOpenCheck />,
-            },
-            {
-              name: 'Your team',
-              detail: 'Handed off for review',
-              count: totals.handoffs,
-              tone: 'peach',
-              icon: <Headphones />,
-            },
-          ]}
-          footer="Includes Playground tests. Errors can overlap either outcome."
-        />
+  if (!totals.messages)
+    return (
+      <section
+        data-tour="cascade"
+        className="bg-secondary flex items-center justify-between gap-6 rounded-xl px-6 py-8"
+      >
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">No questions in this period</h2>
+          <p className="text-muted-foreground mt-1 max-w-md">
+            Once customers ask something, this shows how much your policy answered and how much went
+            to your team.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {widen && (
+              <Button variant="outline" onClick={widen}>
+                Show last 30 days
+              </Button>
+            )}
+            <Button asChild variant="outline">
+              <Link href="/bots">Ask a test question</Link>
+            </Button>
+          </div>
+        </div>
+        <Astronaut asleep className="mr-6 max-sm:hidden" />
       </section>
+    )
+  return (
+    <div className="grid gap-x-12 gap-y-8 lg:grid-cols-2">
+      <div data-tour="cascade">
+        <Panel title="Where questions stop">
+          <OutcomeSplit answered={totals.answered} handoffs={totals.handoffs} />
+        </Panel>
+      </div>
       <Panel title="Daily activity">
         <DailyActivity rows={data.daily} />
       </Panel>
-    </>
+    </div>
   )
 }

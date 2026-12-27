@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { useData } from './data'
-import { StarBot } from '@/components/ui/star-bot'
+import { CircleHelp } from 'lucide-react'
 import { tourPosition } from '@/lib/tour-position'
 import { tourSteps } from '@/lib/tour-steps'
 import workspace from './workspace.module.css'
@@ -45,8 +45,14 @@ export function TourLauncher({
 }) {
   const start = useContext(Context)
   return (
-    <Button data-tour-launcher data-tour="guide" variant={variant} onClick={() => start?.()}>
-      <StarBot size={20} className="!size-5" /> {label}
+    <Button
+      data-tour-launcher
+      data-tour="guide"
+      variant={variant}
+      size="sm"
+      onClick={() => start?.()}
+    >
+      <CircleHelp /> {label}
     </Button>
   )
 }
@@ -146,12 +152,10 @@ export function WorkspaceTour({ children }: { children: ReactNode }) {
     }
   }, [open, index, pathname, step.path, step.target])
   const placement = tourPosition(rect, viewport, {
-    width: Math.min(380, viewport.width - 32),
+    width: Math.min(360, viewport.width - 32),
     height: cardHeight,
   })
   if (!step.target) placement.top = Math.max(60, (viewport.height - cardHeight) / 2)
-  // The mascot stands on the card, so keep its head on screen.
-  placement.top = Math.max(52, placement.top)
   // Even-odd: the outer rectangle dims the page, the inner one is left clear.
   const hole = rect
     ? `path(evenodd, 'M0 0H${viewport.width}V${viewport.height}H0ZM${rect.left} ${rect.top}h${rect.width}v${rect.height}h${-rect.width}Z')`
@@ -214,20 +218,19 @@ export function WorkspaceTour({ children }: { children: ReactNode }) {
             }}
           >
             <div className={styles.top}>
-              <StarBot size={84} mood={step.mood} className={styles.bot} />
-              <div className={styles.dots} aria-hidden="true">
-                {steps.map((_, i) => (
-                  <i key={i} data-done={i <= index || undefined} />
-                ))}
-              </div>
-            </div>
-            <DialogHeader>
-              <span className="sr-only">
+              <span>
                 Step {index + 1} of {steps.length}
               </span>
-              <DialogTitle className="text-xl tracking-tight">{step.title}</DialogTitle>
+              <i aria-hidden="true">
+                <b style={{ transform: `scaleX(${(index + 1) / steps.length})` }} />
+              </i>
+            </div>
+            <DialogHeader>
+              <DialogTitle className="text-left text-lg font-semibold tracking-tight">
+                {step.title}
+              </DialogTitle>
               <DialogDescription
-                className="overflow-y-auto text-[14px] leading-6"
+                className="text-foreground overflow-y-auto text-left text-sm leading-[21px]"
                 style={{ maxHeight: viewport.height < 600 ? 84 : 200 }}
               >
                 {step.text}
@@ -252,7 +255,7 @@ export function WorkspaceTour({ children }: { children: ReactNode }) {
                   </Button>
                 )}
                 <Button size="sm" onClick={next}>
-                  {index === 0 ? 'Show me' : index === steps.length - 1 ? 'Finish' : 'Next'}
+                  {index === 0 ? 'Start' : index === steps.length - 1 ? 'Finish' : 'Next'}
                 </Button>
               </div>
             </div>

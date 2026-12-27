@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest'
-import { botTone, BOT_TONES } from '../src/lib/bot-tone'
-import { cascadeSquares, sharePercent } from '../src/lib/cascade'
-import { visibleState } from '../src/lib/data-state'
+import { sharePercent } from '../src/lib/cascade'
+import { beginLoad, visibleState } from '../src/lib/data-state'
 import { markEvidence } from '../src/lib/evidence'
 import { tourSteps } from '../src/lib/tour-steps'
 
@@ -11,13 +10,18 @@ it('never exposes the internal key, which React would treat as an element key wh
   expect(visibleState(state, 'other:/tickets')).toEqual({})
 })
 
-it('scales squares to the limit without hiding a rare outcome', () => {
-  expect(cascadeSquares([86, 24])).toEqual({ total: 110, per: 1, squares: [86, 24] })
-  const large = cascadeSquares([11_999, 1])
-  expect(large.per).toBe(100)
-  expect(large.squares).toEqual([120, 1])
-  expect(cascadeSquares([0, 0])).toEqual({ total: 0, per: 1, squares: [0, 0] })
+it('shows a cached answer only while the same request refreshes', () => {
+  expect(beginLoad({ key: 'ws:/a', data: 1 }, 'ws:/b', 2)).toEqual({
+    key: 'ws:/b',
+    data: 2,
+    pending: true,
+  })
+  expect(beginLoad({ key: 'ws:/a', data: 1 }, 'ws:/b').data).toBeUndefined()
+})
+
+it('reads an empty period as zero, not as a division error', () => {
   expect(sharePercent(0, 0)).toBe(0)
+  expect(sharePercent(86, 110)).toBe(78)
 })
 
 it('marks only the words an answer reused, and keeps the passage intact', () => {
@@ -29,11 +33,6 @@ it('marks only the words an answer reused, and keeps the passage intact', () => 
     'front',
     'desk',
   ])
-})
-
-it('gives a bot the same colour every time', () => {
-  expect(botTone('bot_a')).toBe(botTone('bot_a'))
-  expect(BOT_TONES).toContain(botTone(''))
 })
 
 it('tours real screens only: without a bot it never links to one', () => {

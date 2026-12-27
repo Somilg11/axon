@@ -2,92 +2,61 @@
 @source '../../../../packages/ui/src';
 @import 'tw-animate-css';
 @font-face {
-  font-family: 'AXON Geist';
+  font-family: 'Axon Sans';
   src: url('/fonts/geist-latin.woff2') format('woff2');
   font-display: swap;
   font-weight: 100 900;
 }
 @font-face {
-  font-family: 'AXON Serif';
-  src: url('/fonts/instrument-serif-latin.woff2') format('woff2');
+  font-family: 'Axon Mono';
+  src: url('/fonts/geist-mono-latin.woff2') format('woff2');
   font-display: swap;
-  font-weight: 400;
-}
-@font-face {
-  font-family: 'AXON Serif';
-  src: url('/fonts/instrument-serif-italic-latin.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 400;
-  font-style: italic;
+  font-weight: 100 900;
 }
 
 /**
  * AXON design tokens. The workspace and the public pages share one theme:
- *   · Night violet surfaces, never pure black, with a lilac primary.
- *   · Elevation by hairline border. Large radii on cards, pill buttons.
- *   · Mint, peach and red carry outcomes (answered, handed off, failed) and
- *     are not used as decoration next to data.
- *   · Motion is short and stops for people who ask for less of it.
+ *   · Night violet, never pure black, with a moonlight lilac primary.
+ *   · Structure comes from type and rules, not from boxing every block.
+ *   · Mint and peach mean answered and handed off. They are never decoration
+ *     next to data.
+ *   · Motion is short, explains what moved, and stops for people who ask for less.
  */
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Light — the secondary surface, still designed rather than defaulted. */
-  --background: oklch(0.99 0 0);
-  --foreground: oklch(0.21 0.006 285);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.006 285);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.006 285);
-  --primary: oklch(0.52 0.16 279);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.96 0.002 285);
-  --secondary-foreground: oklch(0.28 0.006 285);
-  --muted: oklch(0.96 0.002 285);
-  --muted-foreground: oklch(0.53 0.008 285);
-  --accent: oklch(0.96 0.002 285);
-  --accent-foreground: oklch(0.28 0.006 285);
-  --destructive: oklch(0.58 0.21 27);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.91 0.003 285);
-  --input: oklch(0.91 0.003 285);
-  --ring: oklch(0.52 0.16 279);
-
-  --success: oklch(0.63 0.15 155);
-  --warning: oklch(0.73 0.16 75);
-  --info: oklch(0.62 0.14 245);
-
-  --radius: 0.5rem;
-}
-
-.dark {
-  /* Night violet, shared with the landing page. Everything else is layered off it. */
+  color-scheme: dark;
   --background: #0c0913;
-  --foreground: oklch(0.97 0.002 260);
+  --foreground: #f1eef6;
   --card: #15111e;
-  --card-foreground: oklch(0.97 0.002 260);
-  --popover: #1a1524;
-  --popover-foreground: oklch(0.97 0.002 260);
+  --card-foreground: #f1eef6;
+  --popover: #1c1628;
+  --popover-foreground: #f1eef6;
   --primary: #d3b5fc;
   --primary-foreground: #0c0913;
-  --secondary: #1d1828;
-  --secondary-foreground: oklch(0.97 0.002 260);
+  --secondary: #15111e;
+  --secondary-foreground: #f1eef6;
   --muted: #1d1828;
-  /* #8a8f98 — the workhorse. Metadata, labels, timestamps. */
   --muted-foreground: #a9a2b5;
   --accent: #282037;
-  --accent-foreground: oklch(0.97 0.002 260);
-  --destructive: oklch(0.62 0.2 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  /* Hairlines, not walls. */
-  --border: #2c2539;
-  --input: #3a3149;
+  --accent-foreground: #f1eef6;
+  --destructive: #ff8f8f;
+  --destructive-foreground: #0c0913;
+  --border: #2a2337;
+  --input: #42385a;
   --ring: #d3b5fc;
 
-  --success: oklch(0.72 0.16 155);
-  --warning: oklch(0.79 0.15 78);
-  --info: oklch(0.7 0.13 245);
+  --brand: #d3b5fc;
+  --quoted: #7ed9ae;
+  --handoff: #ffc889;
+  --danger-text: #ff9d9d;
+  --success: #7ed9ae;
+  --warning: #ffc889;
+  --info: #9fbfe8;
+
+  --radius: 0.5rem;
+  --ease-glide: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @theme inline {
@@ -113,15 +82,15 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
+  --color-brand: var(--brand);
 
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
 
   --font-sans:
-    'AXON Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
-    sans-serif;
-  --font-mono: 'Berkeley Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+    'Axon Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'Axon Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
 
   /* Fast and eased-out. Linear never bounces. */
   --ease-out-quad: cubic-bezier(0.25, 0.46, 0.45, 0.94);
@@ -140,10 +109,7 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-sans);
-    /* Contextual alternates + tabular figures: numbers in a trace timeline must
-       not jitter column width as they tick. */
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
-    font-size: 0.875rem;
+    font-size: 14px;
     line-height: 1.5;
   }
 
@@ -153,7 +119,7 @@
   }
 
   ::selection {
-    background: color-mix(in oklch, var(--primary) 30%, transparent);
+    background: #d3b5fc59;
   }
 
   /* Visible focus, but only for keyboard users. Never remove the ring. */
@@ -191,12 +157,8 @@
 }
 
 @layer components {
-  /* The faint top-edge highlight Linear puts on raised surfaces. */
   .surface {
     @apply bg-card border-border rounded-lg border;
-    box-shadow:
-      inset 0 1px 0 0 color-mix(in oklch, white 4%, transparent),
-      0 1px 2px 0 rgb(0 0 0 / 0.08);
   }
 
   .grid-noise {

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Activity, Bot, CircleCheck, KeyRound, TriangleAlert } from 'lucide-react'
-import { StarBot } from '@/components/ui/star-bot'
+import { AstronautHelmet } from '@/components/ui/astronaut'
 import styles from './landing-demo.module.css'
 
 const POLICY = [
@@ -38,7 +38,7 @@ export function LandingDemo() {
       <div className={styles.window}>
         <aside className={styles.sidebar} aria-hidden="true">
           <strong>
-            <StarBot size={22} /> Store support
+            <AstronautHelmet size={20} /> Store support
           </strong>
           <span>
             <KeyRound size={14} /> Integration

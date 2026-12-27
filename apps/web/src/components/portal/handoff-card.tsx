@@ -24,7 +24,7 @@ export function Handoff({ run }: { run: v1.runs.RunDetail }) {
           ))}
         </dl>
         {policy && (
-          <blockquote className="border-primary bg-muted/40 rounded-r-lg border-l-2 p-3">
+          <blockquote className="border-brand bg-muted/40 rounded-r-lg border-l-2 p-3">
             <strong>{policy.title}</strong>
             {!ready && (
               <p className="text-muted-foreground text-xs">
@@ -44,7 +44,7 @@ export function Handoff({ run }: { run: v1.runs.RunDetail }) {
           <br />
           {missing.join(' · ') || 'None for these checks'}
         </p>
-        <div className="bg-primary/10 rounded-lg p-3">
+        <div className="bg-brand/10 rounded-lg p-3">
           <strong>Next human check</strong>
           <p>
             {ready

@@ -71,7 +71,7 @@ export function BotWorkspace({ id, children }: { id: string; children: ReactNode
   const policy = docs.data.data.find((row) => row.id === bot.documentId)
   return (
     <Context.Provider value={{ bot, refresh: bots.reload, secretEpoch }}>
-      <div className="workspace-page space-y-4" key={id}>
+      <div className="workspace-page space-y-3" key={id}>
         <PageHeading
           title={bot.name + ' / ' + (section[0]!.toUpperCase() + section.slice(1))}
           description={

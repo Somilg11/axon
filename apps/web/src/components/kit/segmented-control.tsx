@@ -1,5 +1,6 @@
 'use client'
 import { useId } from 'react'
+import { Glide } from '@/components/ui/glide'
 import styles from './kit.module.css'
 
 /** Native radios keep arrow keys, form semantics and screen reader support. */
@@ -18,8 +19,9 @@ export function SegmentedControl<T extends string>({
   return (
     <fieldset className={styles.segments}>
       <legend className="sr-only">{label}</legend>
+      <Glide selector="[data-active]" />
       {options.map((option) => (
-        <label key={option.value}>
+        <label key={option.value} data-active={option.value === value || undefined}>
           <input
             type="radio"
             name={name}

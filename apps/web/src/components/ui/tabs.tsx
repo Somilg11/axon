@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
+import { Glide } from './glide'
 import { Tabs as TabsPrimitive } from 'radix-ui'
 
 function Tabs({
@@ -39,15 +40,19 @@ const tabsListVariants = cva(
 function TabsList({
   className,
   variant = 'default',
+  children,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List> & VariantProps<typeof tabsListVariants>) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
       data-variant={variant}
-      className={cn(tabsListVariants({ variant }), className)}
+      className={cn('relative isolate', tabsListVariants({ variant }), className)}
       {...props}
-    />
+    >
+      <Glide selector="[data-state=active]" />
+      {children}
+    </TabsPrimitive.List>
   )
 }
 
@@ -71,7 +76,10 @@ function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPr
   return (
     <TabsPrimitive.Content
       data-slot="tabs-content"
-      className={cn('flex-1 outline-none', className)}
+      className={cn(
+        'data-[state=active]:animate-in data-[state=active]:fade-in-0 flex-1 outline-none duration-200',
+        className,
+      )}
       {...props}
     />
   )

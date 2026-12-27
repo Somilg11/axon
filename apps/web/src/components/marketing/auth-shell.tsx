@@ -1,6 +1,5 @@
 import Link from 'next/link'
-import { StarBot } from '@/components/ui/star-bot'
-import { Plush } from './plush'
+import { Astronaut, AstronautHelmet } from '@/components/ui/astronaut'
 import styles from './auth.module.css'
 
 /** Backdrop shared by every signed-out page other than the landing page. */
@@ -10,7 +9,7 @@ export function NightSky({ children }: { children: React.ReactNode }) {
       <img src="/moon.webp" alt="" width={2000} height={667} className={styles.moon} />
       <header className={styles.header}>
         <Link href="/" className={styles.logo} aria-label="Axon home">
-          <StarBot size={34} />
+          <AstronautHelmet size={26} />
           Axon
         </Link>
       </header>
@@ -22,10 +21,8 @@ export function NightSky({ children }: { children: React.ReactNode }) {
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <NightSky>
-      <div className={styles.stage}>
-        <Plush tone="lilac" className={styles.greeter} />
-        <div className={styles.card}>{children}</div>
-      </div>
+      <Astronaut play className={styles.greeter} />
+      <div className={styles.card}>{children}</div>
     </NightSky>
   )
 }

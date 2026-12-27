@@ -132,7 +132,7 @@ export function Trace({
             {detail && <StatusPill>{detail.status}</StatusPill>}
           </div>
           {detail?.mode === 'demo' && (
-            <p className="border-primary/30 bg-primary/10 mb-4 rounded border p-3 text-xs">
+            <p className="border-brand/30 bg-brand/10 mb-4 rounded border p-3 text-xs">
               DEMO FIXTURE · Synthetic reference events. No business action was executed.
             </p>
           )}

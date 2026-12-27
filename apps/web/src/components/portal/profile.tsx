@@ -34,18 +34,18 @@ export function Profile() {
       ) : !identity.data ? (
         <IdentitySkeleton />
       ) : (
-        <section className="flex min-h-[216px] flex-col items-center gap-2 py-4 text-center">
+        <section className="flex min-h-[132px] flex-col items-center gap-1 py-2 text-center">
           <div
             aria-hidden="true"
-            className="border-primary/30 bg-primary/10 text-primary mb-2 grid size-20 place-items-center rounded-full border text-2xl font-medium"
+            className="bg-brand/15 text-brand mb-1.5 grid size-11 place-items-center rounded-lg text-sm font-medium"
           >
             {profileInitials(identity.data.name || identity.data.email)}
           </div>
-          <h2 className="max-w-full break-words text-xl font-medium">
+          <h2 className="max-w-full break-words text-base font-medium">
             {identity.data.name || identity.data.email}
           </h2>
           {identity.data.name && (
-            <p className="text-muted-foreground max-w-full break-all text-sm">
+            <p className="text-muted-foreground max-w-full break-all text-xs">
               {identity.data.email}
             </p>
           )}
@@ -74,9 +74,9 @@ export function Profile() {
           <>
             <dl className="surface divide-border grid divide-y sm:grid-cols-4 sm:divide-x sm:divide-y-0">
               {stats.map(([label, value]) => (
-                <div className="px-5 py-4" key={label}>
+                <div className="px-3.5 py-2.5" key={label}>
                   <dt className="text-muted-foreground text-xs">{label}</dt>
-                  <dd className="mt-2 text-xl font-medium tabular-nums">
+                  <dd className="mt-0.5 text-lg font-medium tabular-nums">
                     {value.toLocaleString()}
                   </dd>
                 </div>

@@ -1,9 +1,8 @@
 'use client'
 import { useRef, useState } from 'react'
 import { ArrowUp, Plus } from 'lucide-react'
-import { StarBot } from '@/components/ui/star-bot'
+import { BotAvatar } from '@/components/ui/bot-avatar'
 import { Thinking } from '@/components/kit/thinking'
-import { botTone } from '@/lib/bot-tone'
 import type { v1 } from '@axon/contracts'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -54,8 +53,8 @@ export function Playground({ bot }: { bot: v1.bots.Bot }) {
   }
   return (
     <section data-tour="playground" className="chat-pane">
-      <header className="border-border flex items-center gap-2 border-b px-4 py-3">
-        <StarBot size={30} tone={botTone(bot.id)} />
+      <header className="border-border flex items-center gap-2 border-b px-3 py-2">
+        <BotAvatar name={bot.name} size={24} />
         <h2 className="font-medium">{bot.name}</h2>
         <Badge variant="outline">Test</Badge>
         <Button
@@ -80,10 +79,10 @@ export function Playground({ bot }: { bot: v1.bots.Bot }) {
         aria-live="polite"
       >
         {!thread.length && (
-          <div className="my-auto space-y-3 py-10">
-            <StarBot size={104} tone={botTone(bot.id)} className="mx-auto" />
-            <h3 className="text-center text-base font-medium">Try your support bot</h3>
-            <p className="text-muted-foreground mx-auto max-w-sm text-center">
+          <div className="my-auto space-y-2.5 py-8">
+            <BotAvatar name={bot.name} size={36} className="mx-auto" />
+            <h3 className="text-center text-sm font-medium">Try your support bot</h3>
+            <p className="text-muted-foreground mx-auto max-w-sm pb-1 text-center text-xs">
               Ask about your published policy or check a synthetic order.
             </p>
             <div className="flex flex-wrap justify-center gap-2">
@@ -96,26 +95,24 @@ export function Playground({ bot }: { bot: v1.bots.Bot }) {
           </div>
         )}
         {thread.map((turn) => (
-          <div key={turn.requestId} className="space-y-3">
-            <p className="bg-primary text-primary-foreground ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm px-4 py-2 font-medium">
+          <div
+            key={turn.requestId}
+            className="animate-in fade-in-0 slide-in-from-bottom-1 space-y-2.5 duration-200"
+          >
+            <p className="bg-primary text-primary-foreground ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md px-3.5 py-2">
               {turn.question}
             </p>
             {turn.result && (
               <div className="mr-auto flex max-w-full items-start gap-2 sm:max-w-[92%]">
-                <StarBot
-                  size={34}
-                  tone={botTone(bot.id)}
-                  mood={turn.result.outcome === 'answered' ? 'happy' : 'wow'}
-                  className="mt-1 max-sm:hidden"
-                />
+                <BotAvatar name={bot.name} size={24} className="mt-1 max-sm:hidden" />
                 <CitedAnswer result={turn.result} />
               </div>
             )}
           </div>
         ))}
-        {pending && <Thinking label="Checking your evidence…" tone={botTone(bot.id)} />}
+        {pending && <Thinking label="Checking your evidence…" />}
         {error && (
-          <div role="alert" className="flex flex-wrap items-center gap-2 text-red-300">
+          <div role="alert" className="text-(--danger-text) flex flex-wrap items-center gap-2">
             <span>{error}</span>
             <Button variant="outline" onClick={() => void send(true)}>
               Retry message
@@ -124,10 +121,10 @@ export function Playground({ bot }: { bot: v1.bots.Bot }) {
         )}
         <div ref={bottom} />
       </div>
-      <div className="border-border bg-card border-t p-3 sm:p-4">
+      <div className="border-border bg-card border-t p-3">
         <form
           data-tour="chat-composer"
-          className="border-input bg-background flex items-end gap-2 rounded-2xl border p-2 focus-within:border-violet-400"
+          className="border-input bg-background focus-within:border-brand flex items-end gap-2 rounded-lg border p-1.5 transition-colors"
           onSubmit={(e) => {
             e.preventDefault()
             void send()
@@ -157,7 +154,7 @@ export function Playground({ bot }: { bot: v1.bots.Bot }) {
                 if (!error) void send()
               }
             }}
-            className="max-h-32 min-h-12 resize-none border-0 bg-transparent px-2 py-1 text-sm shadow-none focus-visible:ring-0"
+            className="max-h-32 min-h-10 resize-none border-0 bg-transparent px-2 py-1 text-[13px] shadow-none focus-visible:ring-0 max-sm:text-base"
           />
           <Button
             type="submit"
@@ -168,7 +165,7 @@ export function Playground({ bot }: { bot: v1.bots.Bot }) {
             <ArrowUp size={16} />
           </Button>
         </form>
-        <p className="text-muted-foreground mt-2 text-center text-[11px]">
+        <p className="text-muted-foreground mt-1.5 text-center text-[11px]">
           Test traffic · No refunds or customer actions · Enter to send, Shift+Enter for a new line
         </p>
       </div>

@@ -1,4 +1,4 @@
-import { StarBot } from '@/components/ui/star-bot'
+import { AstronautHelmet } from '@/components/ui/astronaut'
 import { PixelWave } from './pixel-wave'
 import styles from './loading.module.css'
 
@@ -8,7 +8,7 @@ export function FullScreenLoader() {
     <div className={styles.overlay} role="status" aria-live="polite" aria-busy="true">
       <PixelWave className={styles.sweep} />
       <div className={styles.identity}>
-        <StarBot size={84} mood="thinking" />
+        <AstronautHelmet size={39} thinking />
         <span className={styles.wordmark}>axon</span>
         <span className={styles.caption}>Opening your workspace</span>
       </div>

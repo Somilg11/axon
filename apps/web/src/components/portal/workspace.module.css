@@ -1,194 +1,97 @@
+/* Colours come from globals.css. This file sets density for the signed-in app and its portals. */
 .workspace {
   position: relative;
   min-height: 100dvh;
-  background:
-    radial-gradient(1px 1px at 38% 90px, #fff9, transparent),
-    radial-gradient(1.3px 1.3px at 64% 46px, #fff8, transparent),
-    radial-gradient(1px 1px at 83% 130px, #fffa, transparent),
-    radial-gradient(1000px 420px at 62% -60px, #2b1c52, transparent), var(--background);
-}
-.ambient {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 120px;
-  opacity: 0.15;
-  pointer-events: none;
-  mask-image: linear-gradient(#000, transparent);
-}
-.note {
-  position: relative;
-  overflow: hidden;
-  padding: 12px;
-  border: 1px solid #2c2539;
-  border-radius: 18px;
-  background: #15111e;
-}
-.notePixels {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0.25;
-  pointer-events: none;
-}
-.metric {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  border: 1px solid #28232f;
-  border-radius: 12px;
-  background: #0d0b11;
-  padding: 20px;
-  transition:
-    border-color 150ms,
-    background-color 150ms;
-}
-.metric:hover {
-  border-color: #765399;
-  background: #130e1b;
-}
-.hero {
-  position: relative;
-  overflow: hidden;
-  margin-bottom: 24px;
-  border: 1px solid #3e2a55;
-  border-radius: 16px;
-  padding: 22px;
-  background: #110c19;
-}
-.heroPixels {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0.2;
-  pointer-events: none;
-  mask-image: linear-gradient(100deg, #0005, #000 85%);
-}
-.welcome {
-  font-family: 'AXON Serif', Georgia, serif;
-  font-size: 23px;
-  font-weight: 400;
-  color: #c7aedf;
-}
-
-.signOut {
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid #3a3149;
-  background: #181322;
-  color: #dddde2;
-  font-size: 12px;
-  font-weight: 500;
-  border-radius: 6px;
-}
-.signOut:hover {
-  background: #282037;
+  background: var(--background);
 }
 .workspace,
 .overlay {
-  --background: #0c0913;
-  --foreground: #e4e4e9;
-  --card: #15111e;
-  --card-foreground: #e4e4e9;
-  --muted: #1d1828;
-  --muted-foreground: #a9a2b5;
-  --accent: #282037;
-  --accent-foreground: #eeeef2;
-  --border: #2c2539;
-  --input: #3a3149;
-  --secondary: #15111e;
-  --secondary-foreground: #dddde5;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   color: var(--foreground);
 }
+.overlay {
+  background: var(--background);
+}
 :is(.workspace, .overlay) :global(.workspace-page) {
-  padding: 28px;
-  max-width: 1320px;
+  padding: 16px 32px 56px;
+  max-width: 1160px;
   margin-inline: auto;
 }
 :is(.workspace, .overlay) :global(.surface) {
   background: var(--card);
   border-color: var(--border);
-  border-radius: 20px;
+  border-radius: 10px;
   box-shadow: none;
 }
 :is(.workspace, .overlay) :global([data-slot='card-header']) {
-  padding: 16px 18px;
+  padding: 10px 14px;
 }
 :is(.workspace, .overlay) :global([data-slot='card-content']) {
-  padding: 18px;
+  padding: 14px;
 }
 :is(.workspace, .overlay) :global([data-slot='input']),
 :is(.workspace, .overlay) :global([data-slot='select-trigger']) {
-  height: 36px;
-  font-size: 13px;
-  padding-inline: 13px;
-  border-radius: 12px;
-  background: #181322;
+  height: 34px;
+  font-size: 14px;
+  padding-inline: 11px;
+  border-radius: 8px;
+  background: var(--card);
   box-shadow: none;
 }
-:is(.workspace, .overlay)
-  :is(
-    :global([data-slot='button']),
-    :global([data-slot='dialog-trigger']),
-    :global([data-slot='sheet-trigger'])
-  ) {
-  border-radius: 100px;
-  font-size: 13px;
-}
 .workspace :global(.workspace-page h1) {
-  font-size: clamp(26px, 3vw, 30px);
-  font-weight: 540;
-  letter-spacing: -0.04em;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
-:is(.workspace, .overlay) :global(.rounded-lg.border) {
-  border-radius: 18px;
-}
 :is(.workspace, .overlay) :global([data-slot='tabs-list']) {
-  height: 34px;
-  background: #181322;
-  border: 1px solid var(--border);
-  padding: 3px;
-  border-radius: 7px;
+  height: 32px;
+  background: var(--secondary);
+  padding: 2px;
+  border-radius: 9px;
 }
 :is(.workspace, .overlay) :global([data-slot='tabs-trigger']) {
-  font-size: 12px;
+  border: 0;
+  background: none;
+  font-size: 13px;
   font-weight: 500;
-}
-:is(.workspace, .overlay) :global([data-slot='tabs-trigger'][data-state='active']) {
-  background: #3a3149;
-  border-color: #4a3f5d;
   box-shadow: none;
 }
 :is(.workspace, .overlay) :global(label) {
-  font-size: 12px;
-  color: #bdbdc8;
+  font-size: 13px;
 }
 :is(.workspace, .overlay) :global(label > [data-slot='input']),
 :is(.workspace, .overlay) :global(label > [data-slot='select-trigger']) {
   margin-top: 4px;
 }
 :is(.workspace, .overlay) :global(:focus-visible) {
-  outline: 2px solid #b49cff;
-  outline-offset: 3px;
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+/* Fast loads finish before a skeleton would flash. */
+:is(.workspace, .overlay) :global([role='status'][aria-label^='Loading']) {
+  animation: content-enter 160ms 120ms ease-out backwards;
+}
+:is(.workspace, .overlay) :global(th) {
+  height: 32px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+:is(.workspace, .overlay) :global(td) {
+  padding: 10px 8px;
+  font-size: 14px;
+}
+:is(.workspace, .overlay) :global(tr > :first-child) {
+  padding-left: 0;
 }
 .popup {
-  --popover: #181322;
-  --popover-foreground: #e7e7ec;
-  --accent: #282037;
-  --accent-foreground: #fff;
-  --border: #3a3149;
-  border-color: var(--border);
+  border-color: var(--input);
   max-width: min(440px, calc(100vw - 24px));
 }
 .popup :global([data-slot='select-item']) {
-  min-height: 32px;
+  min-height: 30px;
   font-size: 13px;
 }
 .popup :global([data-slot='select-item-text']) {
@@ -196,7 +99,7 @@
 }
 @media (max-width: 767px) {
   :is(.workspace, .overlay) :global(.workspace-page) {
-    padding: 20px 16px;
+    padding: 16px 14px 32px;
   }
   :is(.workspace, .overlay) :global([data-slot='input']),
   :is(.workspace, .overlay) :global([data-slot='select-trigger']),
@@ -206,33 +109,33 @@
   :is(.workspace, .overlay) :global(summary),
   :is(.workspace, .overlay) :global(nav a),
   :is(.workspace, .overlay) :global([data-slot='tabs-trigger']) {
-    min-height: 44px;
+    min-height: 40px;
   }
   :is(.workspace, .overlay) :global([data-slot='input']) {
     font-size: 16px;
   }
   :is(.workspace, .overlay) :global([data-slot='tabs-list']) {
-    height: 50px;
+    height: 46px;
   }
   .popup :global([data-slot='select-item']) {
-    min-height: 44px;
+    min-height: 40px;
   }
 }
 
 :is(.workspace, .overlay) :global(.chat-pane) {
   display: flex;
   flex-direction: column;
-  height: min(740px, calc(100dvh - 216px));
+  height: min(720px, calc(100dvh - 172px));
   min-height: 420px;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 22px;
+  border-radius: 8px;
   overflow: hidden;
 }
 :is(.workspace, .overlay) :global(.chat-transcript) {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   min-height: 0;
   flex: 1;
   overflow-y: auto;
@@ -244,7 +147,7 @@
 }
 @media (max-width: 767px) {
   :is(.workspace, .overlay) :global(.chat-pane) {
-    height: calc(100dvh - 240px);
+    height: calc(100dvh - 200px);
     min-height: 460px;
   }
   :is(.workspace, .overlay) :global(.chat-transcript) {
@@ -258,21 +161,23 @@
 }
 
 .content {
-  position: relative;
-  animation: content-enter 120ms ease-out;
+  animation: page-enter 220ms var(--ease-glide);
+}
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 @keyframes content-enter {
   from {
-    opacity: 0.65;
-  }
-  to {
-    opacity: 1;
+    opacity: 0;
   }
 }
 :is(.workspace, .overlay) :global(nav a) {
   transition:
-    background-color 120ms ease,
-    color 120ms ease;
+    color 120ms ease,
+    background-color 120ms ease;
 }
 :is(.workspace, .overlay) :global([data-slot='accordion-content'][data-state='open']) {
   animation: disclosure-open 140ms ease-out;
@@ -305,17 +210,6 @@
     animation: none !important;
     transition: none !important;
   }
-}
-
-.overlay {
-  --background: #0c0913;
-  --card: #15111e;
-  --border: #2c2539;
-  --muted: #1d1828;
-  --muted-foreground: #a9a2b5;
-  color: #e4e4e9;
-  background: var(--background);
-  font-size: 13px;
 }
 
 @media (max-width: 767px) {

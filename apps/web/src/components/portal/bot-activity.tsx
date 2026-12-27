@@ -3,7 +3,7 @@ import { SegmentedControl, PERIODS, type Period } from '@/components/kit/segment
 import { StatCard } from '@/components/kit/stat-card'
 import { sharePercent } from '@/lib/cascade'
 import { Badge } from '@/components/ui/badge'
-import { CheckCircle2, CircleAlert, Headphones, MessagesSquare } from 'lucide-react'
+import kit from '@/components/kit/kit.module.css'
 import { useState } from 'react'
 
 import type { v1 } from '@axon/contracts'
@@ -14,6 +14,7 @@ import { useData } from './data'
 
 import { DataError, UsageSkeleton } from './states'
 import { DailyBars } from './daily-bars'
+import { EmptyView } from './empty-state'
 import { BotRecent } from './bot-recent'
 import {
   Sheet,
@@ -32,7 +33,7 @@ export function Activity({ path }: { path: string; botId?: string }) {
   )
   const totals = data?.usage.all
   return (
-    <div data-tour="bot-usage" className="space-y-4" aria-busy={pending}>
+    <div data-tour="bot-usage" className="space-y-7" aria-busy={pending}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
           label="Usage period"
@@ -58,13 +59,11 @@ export function Activity({ path }: { path: string; botId?: string }) {
         <UsageSkeleton />
       ) : (
         <>
-          <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-usage-kpis>
+          <dl className={kit.stats} data-usage-kpis>
             <StatCard
               label="Accepted messages"
               value={totals.messages}
               detail="Integration + Playground"
-              icon={<MessagesSquare />}
-              tone="lilac"
               series={data.daily.map((day) => day.messages)}
             />
             <StatCard
@@ -75,38 +74,39 @@ export function Activity({ path }: { path: string; botId?: string }) {
                   ? sharePercent(totals.answered, totals.messages) + '% of accepted messages'
                   : 'No accepted messages yet'
               }
-              icon={<CheckCircle2 />}
-              tone="mint"
               series={data.daily.map((day) => day.answered)}
             />
             <StatCard
               label="Handed off"
               value={totals.handoffs}
               detail="Needs human review"
-              icon={<Headphones />}
-              tone="peach"
               series={data.daily.map((day) => day.handoffs)}
             />
             <StatCard
               label="Recorded errors"
               value={totals.failures}
               detail="May overlap either outcome"
-              icon={<CircleAlert />}
-              tone="rose"
               series={data.daily.map((day) => day.errors)}
             />
           </dl>
           <Panel title="Daily outcomes">
-            <DailyBars rows={data.daily} />
+            {totals.messages ? (
+              <DailyBars rows={data.daily} />
+            ) : (
+              <EmptyView
+                title="No messages in this period"
+                description="Ask something in Playground, or pick a longer period."
+              />
+            )}
           </Panel>
-          <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+          <div className="grid min-w-0 items-start gap-x-12 gap-y-7 lg:grid-cols-2 [&>*]:min-w-0">
             <Panel title="Traffic and reliability">
-              <div className="min-h-[220px]">
-                <dl className="divide-border divide-y text-xs">
+              <div>
+                <dl className="divide-border divide-y text-[13px]">
                   {data.usage.groups.map((group) => (
                     <div
                       key={group.source}
-                      className="flex items-center justify-between gap-2 py-3"
+                      className="flex items-center justify-between gap-2 py-2"
                     >
                       <dt>
                         <Badge variant="outline">
@@ -124,7 +124,7 @@ export function Activity({ path }: { path: string; botId?: string }) {
                     ['Rate-limited requests', totals.limited],
                     ['Quota deferrals', totals.quota],
                   ].map(([label, value]) => (
-                    <div className="flex items-center justify-between gap-3 py-3" key={label}>
+                    <div className="flex items-center justify-between gap-3 py-2" key={label}>
                       <dt className="text-muted-foreground">{label}</dt>
                       <dd className="tabular-nums">{value}</dd>
                     </div>
@@ -133,7 +133,7 @@ export function Activity({ path }: { path: string; botId?: string }) {
               </div>
             </Panel>
             <Panel title="Provider usage">
-              <dl className="divide-border min-h-[220px] divide-y text-xs">
+              <dl className="divide-border divide-y text-xs">
                 {[
                   ['Model attempts', fmt(totals.attempts)],
                   ['Recorded fallbacks', fmt(totals.fallbacks)],
@@ -141,7 +141,7 @@ export function Activity({ path }: { path: string; botId?: string }) {
                   ['Total provider tokens', fmt(totals.total)],
                   ['Estimated provider cost · USD', money(totals.usd)],
                 ].map(([label, value]) => (
-                  <div className="flex items-center justify-between gap-3 py-3" key={label}>
+                  <div className="flex items-center justify-between gap-3 py-2" key={label}>
                     <dt className="text-muted-foreground">{label}</dt>
                     <dd className="text-right tabular-nums">{value}</dd>
                   </div>
@@ -156,7 +156,7 @@ export function Activity({ path }: { path: string; botId?: string }) {
             unavailable; no hosted call means zero. Provider cost is an estimate, with no charges
             here.
           </p>
-          <section className="surface flex min-h-[104px] flex-wrap items-center justify-between gap-3 p-4">
+          <section className="bg-secondary flex flex-wrap items-center justify-between gap-3 rounded-xl p-5">
             <div>
               <h2 className="text-sm font-medium">Saved conversations</h2>
               <p className="text-muted-foreground mt-1 text-xs">

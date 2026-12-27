@@ -45,7 +45,7 @@ export function BotSectionSkeleton() {
 }
 export function BotPageSkeleton() {
   return (
-    <div className="workspace-page space-y-4" role="status" aria-label="Loading selected bot">
+    <div className="workspace-page space-y-3" role="status" aria-label="Loading selected bot">
       <header className="flex justify-between gap-3">
         <div>
           <Skeleton className="h-6 w-52" />
@@ -76,7 +76,7 @@ export function RouteSkeleton() {
               ? ['Conversations', 'Customer issues and the evidence behind them.']
               : ['Run history', 'Every recommendation has a permanent trace.']
   return (
-    <div className="workspace-page space-y-4" role="status" aria-label="Loading workspace view">
+    <div className="workspace-page space-y-3" role="status" aria-label="Loading workspace view">
       <PageHeading title={heading[0]!} description={heading[1]!} />
       {path === '/dashboard' ? (
         <>
@@ -101,7 +101,7 @@ export function RouteSkeleton() {
     </div>
   )
 }
-/** Initial session loading keeps the same 208px desktop column and 48px header geometry. */
+/** Initial session loading keeps the same 220px desktop column and 48px header geometry. */
 export function WorkspaceBootstrap() {
   return (
     <div
@@ -109,14 +109,14 @@ export function WorkspaceBootstrap() {
       role="status"
       aria-label="Loading workspace"
     >
-      <div className="bg-card sticky top-0 hidden h-dvh w-[208px] shrink-0 border-r p-4 lg:block">
+      <div className="bg-secondary sticky top-0 hidden h-dvh w-[220px] shrink-0 p-4 lg:block">
         <Skeleton className="mb-8 h-8 w-28" />
         {Array.from({ length: 5 }, (_, i) => (
           <Skeleton className="mb-2 h-8" key={i} />
         ))}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex h-12 items-center justify-between border-b px-4">
+        <div className="flex h-12 items-center justify-between px-4">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="size-8" />
         </div>

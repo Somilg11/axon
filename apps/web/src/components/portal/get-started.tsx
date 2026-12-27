@@ -4,7 +4,6 @@ import Link from 'next/link'
 import type { v1 } from '@axon/contracts'
 import { Check, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { StarBot } from '@/components/ui/star-bot'
 import styles from './get-started.module.css'
 
 /** Onboarding checklist. A step is done only when saved records prove it. */
@@ -50,9 +49,8 @@ export function SetupGuide({ progress: p }: { progress: v1.bots.Overview['progre
       data-compact={!showSteps || undefined}
     >
       <header>
-        <StarBot size={62} mood={next < 0 ? 'wow' : 'happy'} />
         <div>
-          <h2>{next < 0 ? 'Your bot is live!' : 'Get your bot live'}</h2>
+          <h2>{next < 0 ? 'Your bot is live' : 'Get your bot live'}</h2>
           <p>
             {done} of {steps.length} steps done
           </p>
