@@ -7,6 +7,7 @@ Read this before writing code. It encodes decisions that are expensive to revers
 
 | File                   | What it is                                                             |
 | ---------------------- | ---------------------------------------------------------------------- |
+| `docs/direction.md`    | What the product is now, and what to build next. Read first.           |
 | `docs/axon.md`         | The product and system specification. The _what_. Cite sections as §N. |
 | `docs/phases.md`       | The build plan. The _order_. Every change belongs to a phase.          |
 | `docs/architecture.md` | The _how_ — layering, boundaries, and the reasoning behind each.       |

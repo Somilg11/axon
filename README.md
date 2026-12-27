@@ -6,7 +6,7 @@
 
 Publish your policies, test a bot, and connect it to your product from your backend.
 
-[Try the demo](docs/demo.md) · [Connect your app](docs/integration.md) · [Deploy privately](docs/deployment.md)
+[Try the demo](docs/demo.md) · [Connect your app](docs/integration.md) · [Deploy privately](docs/deployment.md) · [Direction](docs/direction.md)
 
 </div>
 
@@ -117,13 +117,13 @@ The fresh-account flow does not require database fixtures. Never seed a hosted d
 
 ## Deploy
 
-Use the [deployment runbook](docs/deployment.md) to build and run both services
-behind HTTPS, configure Postgres/pgvector and Redis, and check a private pilot.
+`infra/production` runs a private pilot on one host with Docker and automatic HTTPS.
+Use the [deployment runbook](docs/deployment.md) for that, or to run both services yourself, configure Postgres/pgvector and Redis, and check a private pilot.
 Keep credentials server-side and use the restricted database role for requests.
 
 The current release is **read-only**. Local retrieval works without hosted inference.
 Gemini, Groq, and OpenAI are optional synthetic pilots, not unrestricted customer-data
-providers. Public signup, commercial billing, real order/helpdesk adapters, and
+providers. Open signup, commercial billing, real order/helpdesk adapters, and
 automated actions are outside the private pilot.
 
 ## Develop and verify

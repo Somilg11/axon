@@ -20,3 +20,8 @@ allowBuilds:
   esbuild: true
   protobufjs: true
   onnxruntime-node: true
+
+# Next 15 pins postcss 8.4.31, which has path-traversal and file-read advisories.
+# Patched within the same major, so the override is safe. Drop it once Next moves.
+overrides:
+  'next>postcss': ^8.5.23

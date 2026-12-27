@@ -14,6 +14,8 @@
 import './instrumentation.js'
 
 import { Redis } from 'ioredis'
+import { ConfigurationError } from '@axon/core'
+import { LocalKnowledgeModels } from '@axon/knowledge'
 import { createLogger, stopTracing } from '@axon/telemetry'
 import { getPrismaClient } from '@axon/db'
 import { loadApiEnv } from './env.js'
@@ -24,6 +26,14 @@ const SHUTDOWN_GRACE_MS = 15_000
 async function main() {
   const env = loadApiEnv()
   const logger = createLogger({ serviceName: 'axon-api', level: env.LOG_LEVEL })
+
+  // Without the retrieval models every bot question becomes a handoff while the
+  // process looks healthy. That is a failed deployment, so fail it.
+  if (!new LocalKnowledgeModels().ready()) {
+    const message = 'Local knowledge models are missing; run models:prepare.'
+    if (env.NODE_ENV === 'production') throw new ConfigurationError(message)
+    logger.warn(message)
+  }
 
   const prisma = getPrismaClient({
     databaseUrl: env.DATABASE_URL,
@@ -47,7 +57,7 @@ async function main() {
   logger.info({ port: env.API_PORT, env: env.NODE_ENV }, 'axon-api listening')
 
   let shuttingDown = false
-  const shutdown = async (signal: string) => {
+  const shutdown = async (signal: string, exitCode = 0) => {
     if (shuttingDown) return
     shuttingDown = true
     logger.info({ signal }, 'shutting down')
@@ -62,7 +72,7 @@ async function main() {
       await app.close()
       await Promise.allSettled([prisma.$disconnect(), redis.quit(), stopTracing()])
       logger.info('shutdown complete')
-      process.exit(0)
+      process.exit(exitCode)
     } catch (error) {
       logger.error({ err: error }, 'error during shutdown')
       process.exit(1)
@@ -76,11 +86,11 @@ async function main() {
   // full context, then let the supervisor restart a clean one.
   process.on('unhandledRejection', (reason) => {
     logger.fatal({ err: reason }, 'unhandled rejection')
-    void shutdown('unhandledRejection')
+    void shutdown('unhandledRejection', 1)
   })
   process.on('uncaughtException', (error) => {
     logger.fatal({ err: error }, 'uncaught exception')
-    void shutdown('uncaughtException')
+    void shutdown('uncaughtException', 1)
   })
 }
 

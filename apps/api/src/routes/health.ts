@@ -48,11 +48,18 @@ export const healthRoutes: FastifyPluginAsync = async (app) => {
 
   app.get('/health/live', async () => base([]))
 
-  app.get('/health/ready', async (_request, reply) => {
-    const dependencies = await Promise.all([
+  app.get('/health/ready', async (request, reply) => {
+    const checks = await Promise.all([
       checkDatabaseHealth(app.axon.prisma),
       checkRedis(app.axon.redis),
     ])
+    // Driver messages name hosts and databases. Log them; do not publish them.
+    const dependencies = checks.map(({ error, ...dependency }) => {
+      if (error) request.log.error({ dependency: dependency.name, error }, 'dependency down')
+      return app.axon.env.NODE_ENV === 'production' || !error
+        ? dependency
+        : { ...dependency, error }
+    })
     const body = base(dependencies)
     if (body.status === 'down') return reply.status(503).send(body)
     return body
