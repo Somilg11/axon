@@ -1,0 +1,374 @@
+.astronaut {
+  flex: none;
+  overflow: visible;
+}
+.floating {
+  animation: float 7s ease-in-out infinite;
+}
+.w {
+  fill: var(--suit);
+}
+.s {
+  fill: var(--suit-shade);
+}
+.v {
+  fill: #2a1d4a;
+}
+.h {
+  fill: #6d53a8;
+}
+.g {
+  fill: #a78bd6;
+}
+.p {
+  fill: #ffc889;
+}
+.m {
+  fill: #7ed9ae;
+}
+.eyes {
+  fill: #fff;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 5s steps(1) infinite;
+}
+/* Sprites move in whole steps. Easing would smear the pixels. */
+.head {
+  animation: breathe 2.4s steps(1) infinite;
+}
+/* One 20s loop. Every part shares its length, so the acts below stay in step. */
+.astronaut[data-play] {
+  animation: roam 20s ease-in-out infinite;
+}
+.tumble {
+  transform-origin: 7px 7.5px;
+}
+[data-play] .tumble {
+  animation: tumble 20s ease-in-out infinite;
+}
+.flail,
+.snooze,
+.startle,
+.jet {
+  opacity: 0;
+}
+[data-play] .rest {
+  animation: rest 20s steps(1) infinite;
+}
+.flail {
+  animation: flail 20s steps(1) infinite;
+}
+[data-play] .eyes {
+  animation: eyes 20s steps(1) infinite;
+}
+.snooze {
+  animation: snooze 20s steps(1) infinite;
+}
+.snoozeLate {
+  animation-name: snooze-late;
+}
+.startle {
+  fill: #ffc889;
+  animation: startle 20s steps(1) infinite;
+}
+.jet {
+  fill: #ffc889;
+  animation: jet 20s steps(1) infinite;
+}
+.astronaut[data-asleep] .eyes {
+  transform: scaleY(0.3);
+  animation: none;
+}
+.astronaut[data-thinking] .eyes {
+  animation: scan 1.4s steps(1) infinite;
+}
+@keyframes float {
+  50% {
+    translate: 0 -6px;
+  }
+}
+@keyframes roam {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  14% {
+    translate: 48px -8px;
+  }
+  30% {
+    translate: -14px -4px;
+  }
+  58% {
+    translate: -34px 2px;
+  }
+  63% {
+    translate: -34px -4px;
+  }
+  72% {
+    translate: 64px -10px;
+  }
+  82% {
+    translate: 52px -2px;
+  }
+}
+@keyframes tumble {
+  0%,
+  14% {
+    transform: rotate(0deg);
+  }
+  30%,
+  62% {
+    transform: rotate(180deg);
+  }
+  76%,
+  100% {
+    transform: rotate(720deg);
+  }
+}
+@keyframes eyes {
+  0% {
+    transform: none;
+  }
+  32% {
+    transform: scaleY(0.3);
+  }
+  58% {
+    transform: scaleY(1.5);
+  }
+  63% {
+    transform: none;
+  }
+  /* Dizzy after the spin. */
+  76% {
+    transform: translateX(-1px);
+  }
+  78% {
+    transform: translateX(1px);
+  }
+  80% {
+    transform: translateX(-1px);
+  }
+  82% {
+    transform: none;
+  }
+}
+@keyframes flail {
+  0% {
+    opacity: 0;
+  }
+  2% {
+    opacity: 1;
+  }
+  4% {
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  8% {
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  12% {
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  28% {
+    opacity: 0;
+  }
+  58% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 0;
+  }
+  82% {
+    opacity: 1;
+  }
+  84% {
+    opacity: 0;
+  }
+  86% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 0;
+  }
+  90% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0;
+  }
+}
+@keyframes rest {
+  0% {
+    opacity: 1;
+  }
+  2% {
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  6% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  10% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  16% {
+    opacity: 0;
+  }
+  28% {
+    opacity: 1;
+  }
+  58% {
+    opacity: 0;
+  }
+  72% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 0;
+  }
+  84% {
+    opacity: 1;
+  }
+  86% {
+    opacity: 0;
+  }
+  88% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 0;
+  }
+  92% {
+    opacity: 1;
+  }
+}
+@keyframes snooze {
+  0% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  41% {
+    opacity: 0;
+  }
+  43% {
+    opacity: 1;
+  }
+  49% {
+    opacity: 0;
+  }
+  51% {
+    opacity: 1;
+  }
+  57% {
+    opacity: 0;
+  }
+}
+@keyframes snooze-late {
+  0% {
+    opacity: 0;
+  }
+  38% {
+    opacity: 1;
+  }
+  41% {
+    opacity: 0;
+  }
+  46% {
+    opacity: 1;
+  }
+  49% {
+    opacity: 0;
+  }
+  54% {
+    opacity: 1;
+  }
+  57% {
+    opacity: 0;
+  }
+}
+@keyframes startle {
+  0% {
+    opacity: 0;
+  }
+  58% {
+    opacity: 1;
+  }
+  63% {
+    opacity: 0;
+  }
+}
+@keyframes jet {
+  0% {
+    opacity: 0;
+  }
+  63% {
+    opacity: 1;
+  }
+  64% {
+    opacity: 0;
+  }
+  65% {
+    opacity: 1;
+  }
+  66% {
+    opacity: 0;
+  }
+  67% {
+    opacity: 1;
+  }
+  68% {
+    opacity: 0;
+  }
+  69% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0;
+  }
+}
+@keyframes blink {
+  94% {
+    transform: scaleY(0.25);
+  }
+  97% {
+    transform: none;
+  }
+}
+@keyframes breathe {
+  50% {
+    transform: translateY(0.25px);
+  }
+}
+@keyframes scan {
+  0% {
+    transform: translateX(-1px);
+  }
+  50% {
+    transform: translateX(1px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .astronaut,
+  .astronaut[data-play],
+  .astronaut g[class] {
+    animation: none !important;
+  }
+}

@@ -1,25 +1,33 @@
 import type { Metadata, Viewport } from 'next'
+import { THEME_SCRIPT } from '@/lib/theme'
 import '@/styles/globals.css'
 
 export const metadata: Metadata = {
-  title: { default: 'axon', template: '%s · axon' },
+  title: { default: 'Axon: support answers your app can cite', template: '%s · Axon' },
   description:
-    'Autonomous Experience & Resolution Network — AI agents that resolve customer issues, not just respond to them.',
+    'A support bot for your app. It answers from the policy you published, shows the source, and hands off when it cannot verify an answer.',
   robots: { index: false, follow: false },
 }
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#08090a' },
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-  ],
+  themeColor: '#21153d',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  // Dark-first: the console is an all-day surface. `suppressHydrationWarning`
-  // is for the theme class a future toggle will write before hydration.
+  // The stored theme is applied before first paint, so the page never flashes the other one.
+  // `suppressHydrationWarning` is for that class, which the server cannot know.
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <link
+          rel="preload"
+          href="/fonts/archivo-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-dvh">{children}</body>
     </html>
   )

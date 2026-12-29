@@ -2,66 +2,45 @@
   position: fixed;
   inset: 0;
   z-index: 200;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: #050407;
-  color: #faf8ff;
-}
-.sweep {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 42dvh;
-  pointer-events: none;
-  opacity: 0.8;
-  animation: pixel-sweep 3.2s ease-in-out infinite alternate;
-  will-change: transform;
-}
-.identity {
-  position: relative;
   display: flex;
-  align-items: center;
   flex-direction: column;
-  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  background: var(--linen) #21153d;
+  /* Fast pages should not flash a loader. */
+  animation: appear 0.2s 0.15s backwards;
 }
-.logo {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border: 1px solid #a98cf0;
-  border-radius: 15px;
-  background: #7955d9;
-  box-shadow:
-    inset 0 1px #d3c2ff88,
-    inset 0 -3px #513398,
-    0 0 0 4px #141217;
+.row {
+  display: flex;
+  gap: 3px;
+  color: #b98cf5;
 }
-.wordmark {
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.05em;
+.row span {
+  width: 16px;
+  animation: sew 1.7s infinite;
 }
-.caption {
-  color: #9c91aa;
-  font-size: 11px;
-  letter-spacing: 0.04em;
+.row svg {
+  display: block;
+  width: 100%;
 }
-@keyframes pixel-sweep {
+@keyframes appear {
   from {
-    transform: translateY(-42dvh);
+    opacity: 0;
   }
-  to {
-    transform: translateY(100dvh);
+}
+@keyframes sew {
+  0%,
+  100% {
+    opacity: 0.16;
+  }
+  35%,
+  65% {
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sweep {
+  .row span {
     animation: none;
-    transform: translateY(-10dvh);
-    opacity: 0.35;
-    will-change: auto;
   }
 }

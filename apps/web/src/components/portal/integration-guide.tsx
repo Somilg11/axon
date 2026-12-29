@@ -81,7 +81,7 @@ export function IntegrationGuide({ endpoint, botId }: { endpoint: string; botId:
       </p>
       <ol className="divide-border divide-y">
         <li className="flex gap-3 pb-4">
-          <KeyRound className="mt-0.5 size-4 shrink-0 text-violet-400" aria-hidden />
+          <KeyRound className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
           <div className="min-w-0">
             <h3 className="text-sm font-medium">1. Save your server key</h3>
             <p className="text-muted-foreground mt-1 text-xs leading-5">
@@ -92,7 +92,7 @@ export function IntegrationGuide({ endpoint, botId }: { endpoint: string; botId:
           </div>
         </li>
         <li className="flex gap-3 py-4">
-          <Code2 className="mt-0.5 size-4 shrink-0 text-cyan-400" aria-hidden />
+          <Code2 className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-medium">2. Send your first request</h3>
             <div className="border-border bg-background mt-2 flex flex-wrap items-center gap-2 rounded-md border p-2">
@@ -145,7 +145,7 @@ export function IntegrationGuide({ endpoint, botId }: { endpoint: string; botId:
           </div>
         </li>
         <li className="flex gap-3 py-4">
-          <Radio className="mt-0.5 size-4 shrink-0 text-teal-400" aria-hidden />
+          <Radio className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
           <div className="min-w-0">
             <h3 className="text-sm font-medium">3. Confirm your integration</h3>
             <p className="text-muted-foreground my-1 text-xs leading-5">
@@ -202,8 +202,8 @@ export function IntegrationGuide({ endpoint, botId }: { endpoint: string; botId:
         </AccordionItem>
       </Accordion>
       <p className="text-muted-foreground mt-2 flex items-center gap-2 text-xs">
-        <ShieldCheck className="size-3.5 text-teal-400" aria-hidden /> Read-only: no refunds, order
-        changes, or outbound messages.
+        <ShieldCheck className="text-muted-foreground size-3.5" aria-hidden /> Read-only: no
+        refunds, order changes, or outbound messages.
       </p>
     </Panel>
   )

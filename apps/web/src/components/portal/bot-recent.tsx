@@ -2,7 +2,7 @@
 import type { v1 } from '@axon/contracts'
 import { useData } from './data'
 import { DataError, ListSkeleton } from './states'
-import { Outcome } from './bot-activity'
+import { CitedAnswer } from '@/components/kit/cited-answer'
 import { Badge } from '@/components/ui/badge'
 
 /** Saved transcript data is fetched only when an operator opens its authorized inspector. */
@@ -40,7 +40,7 @@ export function BotRecent({
             </time>
           </div>
           <p className="font-medium">{row.question}</p>
-          <Outcome result={row.result} />
+          <CitedAnswer result={row.result} />
           <details className="mt-3 text-xs">
             <summary className="text-muted-foreground cursor-pointer">
               Advanced · Provider details

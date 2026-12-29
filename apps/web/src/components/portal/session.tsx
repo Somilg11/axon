@@ -1,25 +1,30 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import type { InitialSession, SessionUser, SessionWorkspace } from '@/lib/session-server'
 import { Button } from '@/components/ui/button'
 import { DataError } from './states'
-import { ListSkeleton } from './states'
 import { WorkspaceBootstrap } from './route-skeleton'
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from 'react'
 
-type Workspace = { id: string; name: string }
-interface User {
-  userId: string
-  memberships: Array<{ role: string; piiAccess: boolean }>
-  mfaVerified: boolean
-}
 interface Session {
   workspaceId: string
   workspaceName: string
-  workspaces: Workspace[]
+  workspaces: SessionWorkspace[]
   selectWorkspace(id: string): void
-  user: User
+  user: SessionUser
   request<T>(path: string, init?: RequestInit): Promise<T>
+  /** Last responses this tab saw, so returning to a page is instant. Never persisted. */
+  responses: Map<string, unknown>
   logout(): Promise<void>
 }
 const Context = createContext<Session | null>(null)
@@ -29,45 +34,33 @@ export function useSession() {
   return session
 }
 
-export function SessionProvider({ children }: { children: ReactNode }) {
+export function SessionProvider({
+  initial,
+  children,
+}: {
+  initial: InitialSession
+  children: ReactNode
+}) {
   const router = useRouter()
-  const [user, setUser] = useState<User | null>(null)
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([])
-  const [workspaceId, setWorkspace] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const load = useCallback(async () => {
-    setError('')
+  const { user } = initial
+  const workspaces = initial.workspaces ?? []
+  // The saved workspace lives in this browser, so it is only known after mounting.
+  const [selected, setSelected] = useState<string | null>(null)
+  const [signedOut, setSignedOut] = useState(false)
+  const [retrying, startRetry] = useTransition()
+  const responses = useRef(new Map<string, unknown>()).current
+  useLayoutEffect(() => {
     try {
-      const me = await fetch('/api/axon/auth/me')
-      if (me.status === 401) {
-        router.replace('/login')
-        setUser(null)
-        return
-      }
-      if (!me.ok) throw new Error('Could not load your session. Please try again.')
-      const who = (await me.json()) as User
-      setUser(who)
-      const response = await fetch('/api/axon/workspaces')
-      if (!response.ok) {
-        setError('Cannot load workspaces. Check your access or finish MFA.')
-        return
-      }
-      const { data } = (await response.json()) as { data: Workspace[] }
-      setWorkspaces(data)
-      const saved = localStorage.getItem('axon.workspace')
-      setWorkspace(data.find((w) => w.id === saved)?.id ?? data[0]?.id ?? '')
+      setSelected(localStorage.getItem('axon.workspace') ?? '')
     } catch {
-      setError('The workspace service is unavailable. Try again in a moment.')
-    } finally {
-      setLoading(false)
+      setSelected('')
     }
-  }, [router])
-  useEffect(() => {
-    void load()
-  }, [load])
+  }, [])
+  const workspaceId = (workspaces.find((w) => w.id === selected) ?? workspaces[0])?.id ?? ''
   const request = useCallback(
     async <T,>(path: string, init?: RequestInit): Promise<T> => {
+      // Any write may change what other pages show, so nothing older than it is reused.
+      if (init?.method && init.method !== 'GET') responses.clear()
       const response = await fetch(`/api/axon${path}`, {
         ...init,
         headers: {
@@ -77,6 +70,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         },
       })
       if (response.status === 401) {
+        responses.clear()
         router.replace('/login')
         router.refresh()
         throw new Error('Your session expired. Please sign in again.')
@@ -87,28 +81,28 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       return response.json() as Promise<T>
     },
-    [workspaceId, router],
+    [workspaceId, router, responses],
   )
-  if (loading) return <WorkspaceBootstrap />
-  if (!user && !error)
-    return (
-      <div className="p-4">
-        <ListSkeleton />
-      </div>
-    )
-  if (error || !workspaceId || !user)
+  if (signedOut || selected === null) return <WorkspaceBootstrap />
+  if (!workspaceId)
     return (
       <main className="mx-auto max-w-lg p-6 pt-24">
         <DataError
-          message={error || 'No workspace grants available.'}
-          retry={() => {
-            void load()
-          }}
+          message={
+            initial.workspaces
+              ? 'No workspace grants available.'
+              : 'Cannot load workspaces. Check your access or finish MFA.'
+          }
+          retry={() => startRetry(() => router.refresh())}
         />
         <Button
           variant="outline"
+          disabled={retrying}
           onClick={() => {
-            void fetch('/api/session', { method: 'DELETE' }).then(() => router.replace('/login'))
+            void fetch('/api/session', { method: 'DELETE' }).then(() => {
+              router.replace('/login')
+              router.refresh()
+            })
           }}
         >
           Return to sign in
@@ -123,15 +117,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         workspaces,
         workspaceName: workspaces.find((w) => w.id === workspaceId)?.name ?? '',
         selectWorkspace: (id) => {
-          localStorage.setItem('axon.workspace', id)
-          setWorkspace(id)
+          setSelected(id)
+          try {
+            localStorage.setItem('axon.workspace', id)
+          } catch {
+            // The choice still applies to this visit.
+          }
         },
         request,
+        responses,
         logout: async () => {
           const response = await fetch('/api/session', { method: 'DELETE' })
           if (!response.ok) throw new Error('Could not sign out. Please try again.')
-          setUser(null)
-          setWorkspace('')
+          responses.clear()
+          setSignedOut(true)
           router.replace('/')
           router.refresh()
         },

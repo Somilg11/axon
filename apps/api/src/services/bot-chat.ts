@@ -31,6 +31,12 @@ function handoff(reason: string, lookup = base.lookup, failure = false): v1.bots
     failure,
   }
 }
+/**
+ * Asks about this customer's own record, which published policy cannot answer.
+ * Kept to that: "Where is the front desk?" and "How do I open an account?" are policy.
+ */
+const CUSTOMER_RECORD =
+  /\bORD-|\bmy (?:order|account|payment|refund|delivery|parcel|package)\b|\b(?:track|status of)\b/i
 const orderView = z.object({
   customerId: z.string(),
   workspaceId: z.string(),
@@ -87,8 +93,7 @@ async function answer(
   const question = redactString(input.question)
   if (question.includes('[API_KEY]') || injectionSuspected(question))
     return handoff('Question needs human review')
-  if (/\bORD-|\b(my order|where is|track|status|account)\b/i.test(question))
-    return orderAnswer(gateway, bot, input)
+  if (CUSTOMER_RECORD.test(question)) return orderAnswer(gateway, bot, input)
   const scope = { organizationId: bot.organizationId, workspaceId: bot.workspaceId }
   const service = app.axon.services.knowledge
   const doc = await service.review(scope, bot.documentId)
@@ -138,7 +143,30 @@ async function answer(
   }
 }
 
-/** Serialize accepted messages per bot. Replays cannot cross a customer, bot or playground boundary. */
+/** Messages one bot may process at once. Each holds a database connection, so this is bounded. */
+const BOT_SLOTS = 4
+
+/**
+ * Two transaction-scoped locks. The conversation lock makes a concurrent duplicate
+ * lose instead of answering twice. The slot bounds how much of the connection pool
+ * one bot can hold, and how far a burst can overshoot the per-minute limit, without
+ * making unrelated customers of the same bot wait for each other.
+ */
+async function acquire(db: TransactionClient, botId: string, sessionHash: string) {
+  const keys = [sessionHash, ...Array.from({ length: BOT_SLOTS }, (_, i) => `${botId}:${i}`)]
+  const attempt = async (key: string) => {
+    const [row] = await db.$queryRaw<
+      { held: boolean }[]
+    >`SELECT pg_try_advisory_xact_lock(hashtextextended(${key}, 0)) AS held`
+    return Boolean(row?.held)
+  }
+  const [session, ...slots] = keys
+  if (!(await attempt(session!))) return false
+  for (const slot of slots) if (await attempt(slot)) return true
+  return false
+}
+
+/** Bound accepted messages per bot. Replays cannot cross a customer, bot or playground boundary. */
 export function botChat(app: FastifyInstance) {
   const context = createServiceContext(app.axon.prisma, app.axon.clock)
   const gateway = new ToolGateway({
@@ -159,9 +187,7 @@ export function botChat(app: FastifyInstance) {
     const where = { ...tenantWhere(scope), botId: bot.id }
     const sessionHash = digest(JSON.stringify([bot.id, channel, input.customer, input.session]))
     const fingerprint = digest(input.question)
-    const [lock] = await db.$queryRaw<
-      { held: boolean }[]
-    >`SELECT pg_try_advisory_xact_lock(hashtextextended(${bot.id}, 0)) AS held`
+    const held = await acquire(db, bot.id, sessionHash)
     const source = channel === 'app' ? 'Integration' : 'Playground'
     const prior = await db.botTurn.findFirst({
       where: { ...where, sessionHash, requestId: input.requestId },
@@ -171,7 +197,7 @@ export function botChat(app: FastifyInstance) {
       return v1.bots.result.parse(prior.result)
     }
     if (
-      !lock?.held ||
+      !held ||
       (await db.botTurn.count({
         where: { ...where, limited: false, createdAt: { gte: new Date(started - 60000) } },
       })) >= 30
@@ -195,7 +221,7 @@ export function botChat(app: FastifyInstance) {
           },
         ],
       })
-      return new RateLimitedError(lock?.held ? 60 : 1, 'bot')
+      return new RateLimitedError(held ? 60 : 1, 'bot')
     }
     const attempts: PilotAttempt[] = []
     const response = await answer(app, gateway, bot, input, attempts).catch(() =>

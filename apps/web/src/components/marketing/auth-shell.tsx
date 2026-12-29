@@ -1,40 +1,58 @@
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { PixelWave } from './pixel-wave'
-import styles from './landing.module.css'
+import { Astronaut, AstronautHelmet } from '@/components/ui/astronaut'
+import { StitchCanvas } from './stitch/stitch-canvas'
+import styles from './auth.module.css'
 
-/** The reference's centered auth layout, with axon's purple palette and functional forms. */
+/** Backdrop shared by every signed-out page other than the landing page. */
+export function NightSky({
+  low = false,
+  children,
+}: {
+  /** Keeps the stitched ground clear of text that has no card behind it. */
+  low?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <main className={styles.root} data-low={low || undefined} data-public>
+      <StitchCanvas pattern="valley" className={styles.valley} />
+      <header className={styles.header}>
+        <Link href="/" className={styles.logo} aria-label="Axon home">
+          <AstronautHelmet size={32} />
+          Axon
+        </Link>
+      </header>
+      <div className={styles.center}>{children}</div>
+    </main>
+  )
+}
+
+/** 404 and crash pages: a stitched headline, one sentence and a way out. */
+export function PublicMessage({
+  word,
+  title,
+  children,
+}: {
+  word?: string
+  title: string
+  children: React.ReactNode
+}) {
+  return (
+    <NightSky low>
+      <Astronaut play className={styles.greeter} />
+      {word && <StitchCanvas word={word} cell={14} className={styles.word} />}
+      <div className={styles.message}>
+        <h1>{title}</h1>
+        {children}
+      </div>
+    </NightSky>
+  )
+}
+
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <main className={`${styles.authRoot} min-h-dvh text-white`}>
-      <div className={`${styles.landing} relative min-h-dvh`}>
-        <PixelWave className={styles.authPixels} />
-        <header className="relative z-10 flex h-20 items-center px-5 sm:px-8">
-          <Button
-            asChild
-            variant="ghost"
-            className="text-zinc-400 hover:bg-white/5 hover:text-white"
-          >
-            <Link href="/">
-              <ArrowLeft size={15} />
-              axon
-            </Link>
-          </Button>
-        </header>
-        <div className={styles.authCenter}>
-          <div className={styles.authCardFrame}>
-            <PixelWave className={styles.authCardPixels} variant="frame" />
-            <div className={styles.authCardBody}>{children}</div>
-          </div>
-          <footer className="mt-12 text-center text-xs text-zinc-600">
-            Made by Somil<span className="mx-3">·</span>
-            <Link href="/" className="transition-colors hover:text-purple-300">
-              Back to axon
-            </Link>
-          </footer>
-        </div>
-      </div>
-    </main>
+    <NightSky>
+      <Astronaut play className={styles.greeter} />
+      <div className={styles.card}>{children}</div>
+    </NightSky>
   )
 }

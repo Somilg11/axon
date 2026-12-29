@@ -127,14 +127,12 @@ export function Approvals() {
     <div className="flex h-[calc(100dvh-64px)] min-h-0 flex-col overflow-hidden">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-6 sm:px-6 xl:px-8">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Approvals</h1>
+          <h1>Approvals</h1>
           <p className="text-muted-foreground mt-1.5 text-xs">
             A decision queue for the things that need a person.
           </p>
         </div>
-        <Badge className="border-purple-400/20 bg-purple-400/10 text-purple-300">
-          Preview inbox
-        </Badge>
+        <Badge className="border-border bg-muted text-foreground">Preview inbox</Badge>
       </header>
       <div className="border-border bg-card/40 shrink-0 border-y px-4 py-3 sm:px-6 xl:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -142,7 +140,7 @@ export function Approvals() {
             <TabsList className="bg-transparent p-0">
               <TabsTrigger
                 value="pending"
-                className="gap-2 data-[state=active]:bg-purple-400/10 data-[state=active]:text-purple-200"
+                className="data-[state=active]:bg-muted data-[state=active]:text-foreground gap-2"
               >
                 Needs review
                 <Badge variant="outline" className="px-1.5 text-[10px]">
@@ -199,8 +197,7 @@ export function Approvals() {
                     aria-pressed={active?.id === item.id}
                     className={cn(
                       'h-auto w-full flex-col items-stretch gap-0 whitespace-normal rounded-lg border border-transparent px-3 py-4 text-left',
-                      active?.id === item.id &&
-                        'border-purple-400/20 bg-purple-400/[0.07] hover:bg-purple-400/10',
+                      active?.id === item.id && 'border-border bg-muted hover:bg-muted',
                     )}
                   >
                     <span className="mb-3 flex items-center justify-between gap-2">
@@ -208,21 +205,21 @@ export function Approvals() {
                         {item.reference} · {item.category}
                       </span>
                       {item.urgent && (
-                        <span className="flex items-center gap-1 text-[10px] font-normal text-amber-300/80">
+                        <span className="text-(--warning) flex items-center gap-1 text-[10px] font-normal">
                           <Clock3 size={10} />
                           Priority
                         </span>
                       )}
                     </span>
                     <span className="flex items-start gap-2">
-                      <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-purple-400" />
+                      <span className="bg-primary mt-1.5 size-1.5 shrink-0 rounded-full" />
                       <span className="text-[13px] font-medium leading-5">{item.title}</span>
                     </span>
                     <span className="text-muted-foreground ml-3.5 mt-2 line-clamp-2 text-[11px] font-normal leading-5">
                       {item.reason}
                     </span>
                     <span className="ml-3.5 mt-3 flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-medium text-purple-200">
+                      <span className="text-foreground font-mono text-xs font-medium">
                         {item.amount}
                       </span>
                       <span className="text-muted-foreground text-[10px] font-normal">
@@ -240,7 +237,6 @@ export function Approvals() {
                     ? 'Completed decisions will appear here when live approvals are enabled.'
                     : 'Try a different search or request type.'
                 }
-                drawing="check"
               />
             )}
           </ScrollArea>
@@ -255,7 +251,6 @@ export function Approvals() {
             <EmptyView
               title="Nothing selected."
               description="Choose a request from the inbox to review its context."
-              drawing="investigate"
             />
           )}
         </section>
@@ -288,7 +283,7 @@ function RequestDetail({ approval }: { approval: Approval }) {
           {approval.title}
         </h2>
         <div className="mt-4 flex items-center gap-3">
-          <TrazoIcon name="human" size={24} />
+          <TrazoIcon name="human" size={20} />
           <p className="text-muted-foreground text-xs">Recommended by axon · shadow mode</p>
         </div>
       </header>
@@ -314,10 +309,10 @@ function RequestDetail({ approval }: { approval: Approval }) {
             <p className="text-muted-foreground max-w-xl text-[13px] leading-7">
               {approval.summary}
             </p>
-            <div className="grid gap-5 rounded-xl border border-purple-400/15 bg-purple-400/[0.025] p-5 sm:grid-cols-2">
+            <div className="border-border bg-muted grid gap-5 rounded-xl border p-5 sm:grid-cols-2">
               <div>
                 <p className="text-muted-foreground text-[11px]">Proposed amount</p>
-                <p className="mt-2 text-2xl font-medium tracking-tight text-purple-200">
+                <p className="text-foreground mt-2 text-2xl font-medium tracking-tight">
                   {approval.amount}
                 </p>
               </div>
@@ -331,7 +326,7 @@ function RequestDetail({ approval }: { approval: Approval }) {
               <div className="space-y-3">
                 {approval.policies.map((policy) => (
                   <div key={policy.rule} className="flex gap-3">
-                    <span className="mt-1 size-1.5 shrink-0 rounded-full bg-amber-300/70" />
+                    <span className="bg-(--warning) mt-1 size-1.5 shrink-0 rounded-full" />
                     <div>
                       <p className="text-xs leading-5">{policy.label}</p>
                       <p className="text-muted-foreground mt-1 font-mono text-[10px]">
@@ -369,11 +364,11 @@ function RequestDetail({ approval }: { approval: Approval }) {
                 'Handed to a human for review',
               ].map((step, i) => (
                 <li key={step} className="relative flex gap-4 pb-7 last:pb-0">
-                  <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border border-purple-400/25 bg-[#171020] font-mono text-[9px] text-purple-300">
+                  <span className="border-border bg-secondary text-foreground relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-[9px]">
                     {i + 1}
                   </span>
                   {i < 3 && (
-                    <span className="absolute left-3 top-6 h-full border-l border-purple-400/15" />
+                    <span className="border-border absolute left-3 top-6 h-full border-l" />
                   )}
                   <p className="pt-1 text-xs">{step}</p>
                 </li>
@@ -394,7 +389,7 @@ function RequestDetail({ approval }: { approval: Approval }) {
             <X size={13} />
             Decline
           </Button>
-          <Button disabled className="h-9 gap-2 bg-purple-500 text-xs">
+          <Button disabled className="bg-primary h-9 gap-2 text-xs">
             <Check size={13} />
             {approval.action}
             <ArrowUpRight size={12} />

@@ -1,0 +1,120 @@
+.root {
+  --tone: var(--success);
+  overflow: hidden;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+.root[data-outcome='handoff'] {
+  --tone: var(--warning);
+}
+.root[data-outcome='failure'] {
+  --tone: var(--danger-text);
+}
+.root header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 12px 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.root header b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 5px;
+  padding: 2px 7px;
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
+  color: var(--tone);
+  font-weight: 560;
+}
+.answer {
+  padding: 8px 12px 10px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px 10px;
+}
+.sources button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 26px;
+  border-radius: 6px;
+  padding: 3px 9px 3px 4px;
+  background: var(--secondary);
+  color: var(--foreground);
+  font-size: 12px;
+  transition: background-color 140ms;
+}
+.sources button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sources button svg {
+  flex: none;
+}
+.sources button:hover,
+.sources button[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--tone) 20%, transparent);
+}
+.sources em {
+  display: grid;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 4px;
+  background: var(--tone);
+  color: var(--background);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 620;
+}
+.passage {
+  margin: 0 12px 10px;
+  border-left: 2px solid var(--tone);
+  border-radius: 0 6px 6px 0;
+  padding: 10px 13px;
+  background: var(--secondary);
+  color: var(--foreground);
+  white-space: pre-wrap;
+  animation: unfold 180ms ease-out;
+}
+.passage mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--quoted) 28%, transparent);
+  color: var(--foreground);
+}
+.passage small {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.root footer {
+  border-top: 1px dashed var(--border);
+  padding: 6px 12px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (pointer: coarse) {
+  .sources button {
+    min-height: 40px;
+  }
+}

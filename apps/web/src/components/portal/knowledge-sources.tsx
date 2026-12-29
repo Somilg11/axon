@@ -122,7 +122,7 @@ export function KnowledgeSources({
                   {doc.effectiveTo?.slice(0, 10) ?? 'no end date'} · UTC
                 </p>
                 {error ? (
-                  <p role="alert" className="text-sm text-red-300">
+                  <p role="alert" className="text-(--danger-text) text-sm">
                     {error}
                   </p>
                 ) : !reviews[doc.id] ? (

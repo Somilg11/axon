@@ -11,11 +11,14 @@ import { newRequestId } from '@axon/core'
 import { runWithContext } from '@axon/telemetry'
 
 const HEADER = 'x-request-id'
+/** Inbound ids reach logs and audit rows, so an arbitrary caller string is not accepted. */
+const VALID_ID = /^[A-Za-z0-9._:-]{1,128}$/
 
 const requestContextPlugin: FastifyPluginAsync = async (app) => {
   app.addHook('onRequest', (request, reply, done) => {
     const inbound = request.headers[HEADER]
-    const requestId = (Array.isArray(inbound) ? inbound[0] : inbound) || newRequestId()
+    const requestId =
+      typeof inbound === 'string' && VALID_ID.test(inbound) ? inbound : newRequestId()
 
     request.requestId = requestId
     reply.header(HEADER, requestId)

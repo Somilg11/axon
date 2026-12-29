@@ -1,0 +1,107 @@
+# Single-host private pilot. See docs/deployment.md.
+name: axon-production
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: '5' }
+
+x-api-image: &api-image
+  image: axon-api:${AXON_VERSION:-local}
+  build:
+    context: ../..
+    dockerfile: infra/production/Dockerfile
+    target: api
+
+services:
+  caddy:
+    <<: *service
+    image: caddy:2-alpine
+    ports: ['${HTTP_PORT:-80}:80', '${HTTPS_PORT:-443}:443']
+    environment:
+      PORTAL_DOMAIN: ${PORTAL_DOMAIN:?}
+      API_DOMAIN: ${API_DOMAIN:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      web: { condition: service_healthy }
+      api: { condition: service_healthy }
+
+  web:
+    <<: *service
+    image: axon-web:${AXON_VERSION:-local}
+    build:
+      context: ../..
+      dockerfile: infra/production/Dockerfile
+      target: web
+    environment:
+      AXON_API_URL: http://api:4000
+      AXON_WEB_ORIGIN: https://${PORTAL_DOMAIN:?}
+      AXON_PUBLIC_API_URL: https://${API_DOMAIN:?}
+      AXON_SIGNUP_ENABLED: ${AXON_SIGNUP_ENABLED:-false}
+
+  api:
+    <<: [*service, *api-image]
+    environment:
+      DATABASE_URL: postgresql://axon_app:${AXON_APP_PASSWORD:?}@postgres:5432/axon?schema=public
+      REDIS_URL: redis://redis:6379
+      MASTER_ENCRYPTION_KEY: ${MASTER_ENCRYPTION_KEY:?}
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      METRICS_TOKEN: ${METRICS_TOKEN:?}
+      CORS_ORIGINS: https://${PORTAL_DOMAIN:?}
+      AXON_SIGNUP_ENABLED: ${AXON_SIGNUP_ENABLED:-false}
+      # Caddy and the web service reach the API over the private compose network.
+      TRUST_PROXY: loopback, uniquelocal
+      OTEL_ENABLED: 'false'
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # One-shot. The only container that holds the owner credential.
+  migrate:
+    <<: *api-image
+    working_dir: /app/packages/db
+    command: ['node_modules/.bin/prisma', 'migrate', 'deploy']
+    environment:
+      DATABASE_URL: postgresql://axon_app:${AXON_APP_PASSWORD:?}@postgres:5432/axon?schema=public
+      DIRECT_DATABASE_URL: postgresql://axon:${POSTGRES_PASSWORD:?}@postgres:5432/axon?schema=public
+    healthcheck: { disable: true }
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    <<: *service
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: axon
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: axon
+      AXON_APP_PASSWORD: ${AXON_APP_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP, not the socket: the image's temporary init server only listens on the socket.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U axon -d axon']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    <<: *service
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes: ['redis-data:/data']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  caddy-data:
+  postgres-data:
+  redis-data:

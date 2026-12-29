@@ -6,7 +6,7 @@
 
 Publish your policies, test a bot, and connect it to your product from your backend.
 
-[Try the demo](docs/demo.md) · [Connect your app](docs/integration.md) · [Deploy privately](docs/deployment.md)
+[Try the demo](docs/demo.md) · [Connect your app](docs/integration.md) · [Deploy privately](docs/deployment.md) · [Direction](docs/direction.md)
 
 </div>
 
@@ -19,7 +19,7 @@ verify the answer. Your app stays in charge of authentication and human routing.
 
 Screenshots use synthetic data from a local Axon workspace.
 
-![Axon landing page introducing policy-grounded support bots](docs/screenshots/landing.webp)
+![Axon landing page with a sample question box above a cross-stitched violet valley](docs/screenshots/landing.webp)
 
 **Publish a policy → create a bot → test it → connect your backend → review traffic.**
 
@@ -39,10 +39,12 @@ Screenshots use synthetic data from a local Axon workspace.
 
 ### Playground
 
-A test customer asks “Pickup?” and gets the published policy with a source. An
-unsupported parking question is sent to human review. Both are synthetic examples.
+Ask what your customers would ask before connecting anything. Every answer is saved
+with its outcome, next to integration traffic. Below, a delivery question gets the
+published policy with its source, and an unknown order goes to human review. Both are
+synthetic examples.
 
-![Playground showing a cited pickup answer and a human-review handoff](docs/screenshots/playground.webp)
+![Saved conversations showing a cited delivery answer and a human-review handoff](docs/screenshots/playground.webp)
 
 ### Integration
 
@@ -53,19 +55,21 @@ traffic appears in Usage.
 
 ### Workspace overview
 
-See message volume, answers, handoffs and errors over time. A replayable walkthrough
-highlights the controls for new operators.
+See message volume, answers, handoffs and errors over time. A replayable guide
+points new operators to each control. The workspace has a light and a dark theme.
 
-![Axon workspace overview with outcome metrics and a daily activity chart](docs/screenshots/overview.webp)
+![Workspace overview with outcome metrics, the answered and handed-off split, and daily activity](docs/screenshots/overview.webp)
+
+![The same overview in the dark theme](docs/screenshots/overview-dark.webp)
 
 <details>
 <summary>More screens: bots, knowledge, usage, conversations, run history and profile</summary>
 
-**Bots.** Open a bot card to reach its own Integration, Usage and Playground pages.
-![Bot catalog with a synthetic support bot linked to a published policy](docs/screenshots/bots.webp)
+**Bots.** Open a bot to reach its own Integration, Usage and Playground pages.
+![Bot list with two synthetic support bots linked to a published policy](docs/screenshots/bots.webp)
 
 **Knowledge.** Review, publish and archive versioned customer-facing policies.
-![Knowledge workspace showing the published synthetic pickup policy](docs/screenshots/knowledge.webp)
+![Knowledge workspace listing published synthetic policies](docs/screenshots/knowledge.webp)
 
 **Usage.** Inspect daily outcomes, integration versus test traffic, and request history.
 Unknown token totals or costs are shown as unavailable, not estimated as zero.
@@ -117,13 +121,13 @@ The fresh-account flow does not require database fixtures. Never seed a hosted d
 
 ## Deploy
 
-Use the [deployment runbook](docs/deployment.md) to build and run both services
-behind HTTPS, configure Postgres/pgvector and Redis, and check a private pilot.
+`infra/production` runs a private pilot on one host with Docker and automatic HTTPS.
+Use the [deployment runbook](docs/deployment.md) for that, or to run both services yourself, configure Postgres/pgvector and Redis, and check a private pilot.
 Keep credentials server-side and use the restricted database role for requests.
 
 The current release is **read-only**. Local retrieval works without hosted inference.
 Gemini, Groq, and OpenAI are optional synthetic pilots, not unrestricted customer-data
-providers. Public signup, commercial billing, real order/helpdesk adapters, and
+providers. Open signup, commercial billing, real order/helpdesk adapters, and
 automated actions are outside the private pilot.
 
 ## Develop and verify
@@ -148,4 +152,8 @@ and restricted application connections configured. Do not point tests at product
 
 Proprietary. All rights reserved. Decorative SVGs use
 [Trazo](https://trazo.akoder.xyz/) under the MIT license; see
-[the included attribution](apps/web/public/credits/Trazo-LICENSE.txt).
+[the included attribution](apps/web/public/credits/Trazo-LICENSE.txt). Geist Mono,
+Archivo and Instrument Serif use the SIL Open Font License
+([Geist Mono](apps/web/public/credits/Geist-Mono-OFL.txt),
+[Archivo](apps/web/public/credits/Archivo-OFL.txt),
+[Instrument Serif](apps/web/public/credits/Instrument-Serif-OFL.txt)).

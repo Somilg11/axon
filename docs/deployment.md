@@ -1,5 +1,38 @@
 # Deploy Axon’s read-only support bot
 
+## Quick path: one host with Docker
+
+`infra/production` runs the whole pilot behind Caddy, which obtains the certificates.
+Point both DNS names at the host, then from the repository root:
+
+```sh
+cp infra/production/env.example infra/production/.env   # fill in every value
+docker compose -f infra/production/docker-compose.yml up -d --build --wait
+```
+
+This applies migrations before the API starts, gives the database application role
+its own password, and publishes only the portal and `POST /v1/chat`. To create the
+first workspace, set `AXON_SIGNUP_ENABLED=true`, run `up -d` again, sign up, then set
+it back to `false` and repeat. Continue with [Gate the rollout](#3-gate-the-rollout).
+
+It is a single host: a restart is a short outage, and **backups are yours to schedule**.
+Dump the database with `docker compose -f infra/production/docker-compose.yml exec -T
+postgres pg_dump -U axon -Fc axon`, and store `MASTER_ENCRYPTION_KEY` separately.
+
+The rest of this page describes the same topology without Docker.
+
+## What production refuses
+
+With `NODE_ENV=production` the API:
+
+- will not start with the secrets or database password published in this repository,
+  or without the local retrieval models;
+- rejects signup unless `AXON_SIGNUP_ENABLED=true` (set the web service to match);
+- answers 404 on `/metrics` unless `METRICS_TOKEN` is set and sent as a bearer token;
+- believes `X-Forwarded-For` only from peers in `TRUST_PROXY`, which defaults to
+  `loopback`. Set it to your proxy and web service addresses if they are on other
+  hosts, or all portal users will share one login limit.
+
 The smallest release runs **Next.js and Fastify as two Node services**, with PostgreSQL + pgvector, Redis, and the local retrieval models. The web service holds the authenticated workspace UI. Your application’s backend sends authenticated requests to Fastify’s `POST /v1/chat`. This is a read-only pilot, not a payment or refund processor. The Playground tests the same bot without exposing its integration key.
 
 ## 1. Provision and build
@@ -32,7 +65,7 @@ pnpm --filter @axon/web start --hostname 127.0.0.1
 
 - Proxy the portal hostname to Next.js. Keep session and workspace responses private and uncached. Preserve the incoming Host and HTTPS scheme.
 - On the API hostname, expose only `POST /v1/chat` to authorized integrations; return a not-found response on other public paths. Keep Fastify's private listener unreachable from the public Internet. If the host separates proxy and app onto different machines, enforce private networking and firewall rules instead of binding to loopback. At the public API edge, overwrite client forwarding headers before forwarding; do not let clients choose the IP used for throttling.
-- Restrict the portal at the edge for the **initial invite-only pilot**; open signup has no email verification or abuse workflow. Set request size and rate limits at the edge as well. Keep `/health/ready` and `/metrics` internal; use readiness to take an unhealthy instance out of rotation and `/health/live` for restart checks. Do not buffer the portal's authenticated run event stream.
+- Keep signup closed for the **initial invite-only pilot**; it has no email verification or abuse workflow. Set request size and rate limits at the edge as well. Keep `/health/ready` and `/metrics` internal; use readiness to take an unhealthy instance out of rotation and `/health/live` for restart checks. Do not buffer the portal's authenticated run event stream.
 - Leave `AXON_LOCAL_DEMO` and `AXON_BOT_MODE` unset for the first release. The grounded bot works with published policies and local retrieval without paying for tokens. Gemini/Groq/OpenAI modes are limited synthetic pilots, not verified live support for customer data. No model-provider keys are needed for this launch.
 
 ## 3. Gate the rollout

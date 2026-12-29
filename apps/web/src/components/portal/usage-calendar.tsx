@@ -7,10 +7,10 @@ import { calendarLayout, calendarMove } from '@/lib/usage-calendar'
 type Entry = v1.bots.Activity['daily'][number]
 const colors = [
   'var(--muted)',
-  'color-mix(in oklch,var(--primary) 30%,var(--card))',
-  'color-mix(in oklch,var(--primary) 50%,var(--card))',
-  'color-mix(in oklch,var(--primary) 75%,var(--card))',
-  'var(--primary)',
+  'color-mix(in oklch,var(--brand) 30%,var(--card))',
+  'color-mix(in oklch,var(--brand) 50%,var(--card))',
+  'color-mix(in oklch,var(--brand) 75%,var(--card))',
+  'var(--brand)',
 ]
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -107,7 +107,7 @@ export function UsageCalendar({ rows }: { rows: v1.bots.Activity['daily'] }) {
                 <span
                   role="rowheader"
                   aria-colindex={1}
-                  className="bg-card text-muted-foreground sticky left-0 z-10 grid h-6 items-center text-[10px]"
+                  className="bg-background text-muted-foreground sticky left-0 z-10 grid h-6 items-center text-[10px]"
                 >
                   {weekday % 2 ? day : <span className="sr-only">{day}</span>}
                 </span>
@@ -173,7 +173,7 @@ export function UsageCalendar({ rows }: { rows: v1.bots.Activity['daily'] }) {
                         >
                           <span
                             aria-hidden="true"
-                            className="size-[22px] rounded-full border border-white/5"
+                            className="size-[22px] rounded-full border border-black/5"
                             style={{ background: colors[level(row.messages)] }}
                           />
                         </button>
@@ -198,7 +198,7 @@ export function UsageCalendar({ rows }: { rows: v1.bots.Activity['daily'] }) {
           {colors.map((color, i) => (
             <span
               key={i}
-              className="size-[11px] rounded-full border border-white/5"
+              className="size-[11px] rounded-full border border-black/5"
               style={{ background: color }}
             />
           ))}

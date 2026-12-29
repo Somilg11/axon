@@ -4,6 +4,7 @@ import { ForbiddenError, UnauthenticatedError } from '@axon/core'
 import { MasterKey } from '@axon/crypto'
 import { v1 } from '@axon/contracts'
 import { registerWorkspace } from '../../services/signup-service.js'
+import { signupEnabled } from '../../env.js'
 import { parseBody } from './helpers.js'
 
 const login = z.object({
@@ -14,6 +15,11 @@ const login = z.object({
 })
 
 const mfa = z.object({ code: z.string().min(6).max(8) })
+
+/** Per client address. The global limit is sized for a busy portal, not for password guessing. */
+const LOGIN_LIMIT = { rateLimit: { max: 20, timeWindow: '1 minute' } }
+/** Tighter: a six-digit code is a small search space. */
+const MFA_LIMIT = { rateLimit: { max: 5, timeWindow: '1 minute' } }
 
 /**
  * Authentication endpoints.
@@ -30,6 +36,8 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     '/auth/register',
     { config: { public: true, rateLimit: { max: 5, timeWindow: '1 minute' } } },
     async (request, reply) => {
+      if (!signupEnabled(app.axon.env))
+        throw new ForbiddenError('Signup is by invitation. Contact your Axon administrator.')
       const body = parseBody(v1.auth.registerAccount, request)
       const result = await registerWorkspace(
         app.axon.prisma,
@@ -40,7 +48,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     },
   )
 
-  app.post('/auth/login', { config: { public: true } }, async (request, reply) => {
+  app.post('/auth/login', { config: { public: true, ...LOGIN_LIMIT } }, async (request, reply) => {
     const body = parseBody(login, request)
     const result = await service.login({
       email: body.email,
@@ -59,7 +67,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     return reply.status(200).send(result)
   })
 
-  app.post('/auth/mfa', { config: { allowPendingMfa: true } }, async (request) => {
+  app.post('/auth/mfa', { config: { allowPendingMfa: true, ...MFA_LIMIT } }, async (request) => {
     const body = parseBody(mfa, request)
     const session = request.auth.session
     if (!session) throw new UnauthenticatedError('A session is required.')

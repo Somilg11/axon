@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+**/node_modules
+**/.next
+**/.next-dev
+**/dist
+**/.turbo
+**/coverage
+**/*.log
+.pnpm-store
+models
+docs

@@ -1,451 +1,641 @@
+import type { ReactNode } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
-import {
-  Activity,
-  ArrowRight,
-  ArrowUpRight,
-  Layers3,
-  MessagesSquare,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardHeader, CardTitle } from '@/components/ui/card'
-import { PixelWave } from './pixel-wave'
+import { ArrowRight, Check, Plus } from 'lucide-react'
+import { Astronaut, AstronautHelmet } from '@/components/ui/astronaut'
+import { AskCard } from './ask-card'
+import { LandingFeatures } from './landing-features'
+import { PixelIcon, type PixelIconName } from './stitch/pixel-icon'
+import { StitchCanvas } from './stitch/stitch-canvas'
+import { Marks, StitchPlot } from './stitch/stitch-plot'
 import styles from './landing.module.css'
-import { TrazoIcon, type DrawingName } from './trazo-icon'
 
-const features = [
+const TOPICS: { name: string; icon: PixelIconName }[] = [
+  { name: 'Delivery', icon: 'delivery' },
+  { name: 'Pickup', icon: 'pickup' },
+  { name: 'Returns', icon: 'returns' },
+  { name: 'Hours', icon: 'hours' },
+  { name: 'Warranty', icon: 'warranty' },
+  { name: 'Sizing', icon: 'sizing' },
+  { name: 'Payments', icon: 'payments' },
+  { name: 'Gifts', icon: 'gifts' },
+  { name: 'Stores', icon: 'stores' },
+  { name: 'Accounts', icon: 'accounts' },
+  { name: 'Allergens', icon: 'allergens' },
+  { name: 'Contact', icon: 'contact' },
+]
+
+const REQUEST = `const reply = await fetch(AXON_CHAT_URL, {
+  method: 'POST',
+  headers: {
+    authorization: \`Bearer \${AXON_INTEGRATION_KEY}\`,
+    'content-type': 'application/json',
+  },
+  body: JSON.stringify({
+    customer: 'cus_8f2',
+    session: 'thread_41',
+    requestId: message.id,
+    question: 'When is pickup available?',
+  }),
+})`
+
+const FAQ = [
   {
-    sketch: 'conversation',
-    title: 'One conversation',
-    description: 'Keep customer messages, priority, and context together.',
-    sample: ['OPEN', 'Payment / Order failed', 'HIGH'],
+    q: 'What is Axon?',
+    a: 'A support bot for your app that answers only from policies you have published. It shows the source of every answer and hands everything else to your team.',
   },
   {
-    sketch: 'spark',
-    title: 'Intelligent triage',
-    description: 'Identify intent, language, urgency, and repeat contacts.',
-    sample: ['TRIAGE', 'payment_webhook_recovery', 'L0'],
+    q: 'What happens when it doesn’t know?',
+    a: 'The customer is told the answer could not be verified, and your app receives a handoff. You route it through the support process you already have. Axon does not open a helpdesk ticket for you.',
   },
   {
-    sketch: 'investigate',
-    title: 'Real investigation',
-    description: 'Read actual system records through governed tools.',
-    sample: ['READ', 'get_payment', 'CAPTURED'],
+    q: 'Can it issue refunds or change orders?',
+    a: 'No. Axon is read-only. It can quote a policy about refunds, but it cannot touch a customer’s money or order.',
   },
   {
-    sketch: 'trace',
-    title: 'Replayable traces',
-    description: 'Follow the evidence behind every recommendation.',
-    sample: ['TRACE', 'Input / Output / Evidence', '✓'],
+    q: 'Do I need a paid AI provider?',
+    a: 'No. Retrieval runs on local models, on your own machine. Hosted models are optional and meant for trials with synthetic data.',
   },
   {
-    sketch: 'access',
-    title: 'Scoped access',
-    description: 'Tenant isolation, roles, and audited access to customer data.',
-    sample: ['ACCESS', 'Workspace / Queue', 'SCOPED'],
+    q: 'Where are customer questions stored?',
+    a: 'In the Postgres database you run. Questions are redacted before they are saved. They do not expire automatically yet, so plan your own retention.',
   },
   {
-    sketch: 'human',
-    title: 'Human oversight',
-    description: 'Start in shadow mode. Your team owns the next step.',
-    sample: ['SHADOW', 'Recommendation only', 'L0'],
+    q: 'How do I change an answer?',
+    a: 'Edit the policy, review the draft and publish it as a new version. Archive a version and the bot stops quoting it.',
   },
 ]
 
-/** Adapted from the user's Impulse landing, with axon content and its purple theme. */
-export function Landing() {
+/** A full-width seam. The stitches sit where it crosses the page frame. */
+function Seam() {
   return (
-    <div className="min-h-dvh overflow-x-clip bg-black text-white">
-      <div className={`${styles.landing} relative min-h-screen bg-black antialiased`}>
-        <a
-          href="#main"
-          className="bg-background fixed left-2 top-2 z-50 -translate-y-20 rounded p-3 focus:translate-y-0"
-        >
-          Skip to content
-        </a>
-        <PixelWave className={styles.pixelBanner} />
-        <header className={`${styles.header} ${styles.homeHeader}`}>
-          <div className="mx-auto flex h-[72px] max-w-[1120px] items-center justify-between gap-2 px-4 sm:px-5">
-            <Link href="/" className={styles.brandLink} aria-label="axon home">
-              <span className={styles.logo}>
-                <TrazoIcon name="mark" size={25} color="#fff" />
-              </span>
-              <span className={`${styles.brandText} text-[17px] font-semibold tracking-tight`}>
-                axon
-              </span>
-            </Link>
-            <nav aria-label="Main navigation" className={styles.floatingNav}>
-              <Button
-                asChild
-                variant="ghost"
-                className={`${styles.floatingLink} ${styles.desktopNav}`}
-              >
-                <a href="#platform">Platform</a>
-              </Button>
-              <Button
-                asChild
-                variant="ghost"
-                className={`${styles.floatingLink} ${styles.secondaryNav}`}
-              >
-                <a href="#control">Our approach</a>
-              </Button>
-              <Button asChild className={styles.navButton}>
-                <Link href="/login">
-                  Open workspace <ArrowUpRight size={14} />
-                </Link>
-              </Button>
-            </nav>
-          </div>
+    <div className={styles.seam} aria-hidden="true">
+      <span>
+        <Marks className={styles.mark} />
+        <Marks className={styles.mark} />
+      </span>
+    </div>
+  )
+}
+
+function TabLink({
+  href,
+  children,
+  tone = 'cream',
+  arrow = 'lilac',
+  wide = false,
+}: {
+  href: '/login' | '/signup' | `#${string}`
+  children: ReactNode
+  tone?: 'cream' | 'lilac'
+  arrow?: 'lilac' | 'pale' | 'cream'
+  wide?: boolean
+}) {
+  return (
+    <Link href={href} className={styles.tabs} data-wide={wide || undefined}>
+      <span className={styles.tab} data-tone={tone}>
+        {children}
+      </span>
+      <span className={styles.tab} data-tone={arrow} data-icon>
+        <ArrowRight size={16} aria-hidden />
+      </span>
+    </Link>
+  )
+}
+
+function ProductWindow() {
+  return (
+    <div className={styles.stage}>
+      <StitchCanvas pattern="curtain" className={styles.fill} />
+      <div className={`${styles.window} ${styles.sewn}`} aria-hidden="true">
+        <header>
+          <AstronautHelmet size={24} className={styles.onLight} />
+          Store support <i>/</i> <b>Playground</b>
+          <span className={styles.tab} data-tone="dark">
+            Publish
+          </span>
         </header>
-        <main id="main">
-          <section className={styles.hero}>
-            <div className={styles.heroCopy}>
-              <p className={`${styles.heroIntro} ${styles.serif}`}>
-                An intelligent customer support workspace
-              </p>
-              <h1 className={styles.headline}>
-                Your support,{' '}
-                <span className={styles.headlineIcon} aria-hidden>
-                  <TrazoIcon name="mark" size={25} color="#fff" />
-                </span>{' '}
-                in sync.
-              </h1>
-              <p className="mt-3 max-w-[48rem] text-pretty text-[15px] leading-7 text-zinc-400">
-                Bring conversations, system evidence, and AI investigation into one workspace.
-                Understand what happened, see the recommended next step, and keep a human in
-                control.
-              </p>
-              <div className="mt-9 flex flex-wrap items-center gap-3">
-                <Button asChild className={styles.primaryButton}>
-                  <Link href="/login">
-                    Open workspace <ArrowRight size={16} />
-                  </Link>
-                </Button>
-                <Button asChild variant="outline" className={styles.secondaryButton}>
-                  <a href="#workspace">
-                    Inside the workspace <ArrowRight size={16} />
-                  </a>
-                </Button>
-              </div>
-            </div>
-          </section>
-          <section id="workspace" className={styles.showcase}>
-            <h2 className="mb-8 text-[clamp(2rem,4vw,3rem)] font-semibold tracking-[-0.04em]">
-              Inside the workspace
-            </h2>
-            <div className={styles.previewBorder}>
-              <PixelWave className={styles.framePixels} variant="frame" />
-              <Card className="overflow-hidden rounded-[17px] border-white/10 bg-[#0c0f16] text-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.7)]">
-                <div className="flex h-10 items-center gap-2 border-b border-white/10 px-4">
-                  <span className="size-2.5 rounded-full bg-[#ff5f57]" />
-                  <span className="size-2.5 rounded-full bg-[#febc2e]" />
-                  <span className="size-2.5 rounded-full bg-[#28c840]" />
-                  <span className="mx-auto text-[11px] text-zinc-500">Support · Production</span>
-                  <Badge variant="outline" className="text-[9px]">
-                    Preview
-                  </Badge>
-                </div>
-                <div className="grid md:grid-cols-[175px_1fr]">
-                  <aside className="hidden flex-col border-r border-white/10 p-3 md:flex">
-                    <p className="mb-4 px-2 text-[10px] font-semibold tracking-widest text-zinc-600">
-                      WORKSPACE
-                    </p>
-                    {[
-                      { icon: Layers3, name: 'Overview' },
-                      { icon: MessagesSquare, name: 'Conversations' },
-                      { icon: Activity, name: 'Run explorer' },
-                      { icon: ShieldCheck, name: 'Approvals' },
-                    ].map((item) => (
-                      <div
-                        key={item.name}
-                        className={`mb-1 flex items-center gap-2 rounded-md px-2 py-2 text-xs ${item.name === 'Conversations' ? 'bg-primary/15 text-purple-200' : 'text-zinc-500'}`}
-                      >
-                        <item.icon size={13} />
-                        {item.name}
-                      </div>
-                    ))}
-                    <p className="mt-auto px-2 pt-12 font-mono text-[10px] text-zinc-600">
-                      L0 / SHADOW MODE
-                    </p>
-                  </aside>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 p-4">
-                      <div>
-                        <p className="font-mono text-[9px] text-zinc-500">
-                          PAYMENT / INVESTIGATION
-                        </p>
-                        <p className="mt-1 text-sm font-medium">
-                          Payment received. Order still pending.
-                        </p>
-                      </div>
-                      <Badge variant="info">READ ONLY</Badge>
-                    </div>
-                    <div className="grid gap-6 p-5 lg:grid-cols-2">
-                      <div>
-                        <p className="mb-3 font-mono text-[10px] text-zinc-600">CUSTOMER MESSAGE</p>
-                        <p className="text-sm leading-7 text-zinc-300">
-                          “My payment went through, but my order says it failed. Can you check?”
-                        </p>
-                        <div className="mt-7 rounded-lg border border-white/10 p-3">
-                          <p className="text-[10px] text-zinc-500">RECOMMENDED ACTION</p>
-                          <p className="mt-2 flex items-center gap-2 text-xs text-purple-300">
-                            <Sparkles size={13} />
-                            Retry the payment webhook
-                          </p>
-                          <p className="mt-2 text-[10px] text-zinc-500">
-                            Recommendation only. No action executed.
-                          </p>
-                        </div>
-                      </div>
-                      <div className="space-y-5">
-                        {[
-                          ['Payment captured', 'Confirmed against the transaction ledger'],
-                          ['Webhook delivery failed', 'Three delivery attempts returned 504'],
-                          ['Root cause identified', 'Payment webhook failure'],
-                        ].map(([title, detail], i) => (
-                          <div key={title} className="flex gap-3">
-                            <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-purple-400/20 bg-purple-400/10 font-mono text-[10px] text-purple-300">
-                              {i + 1}
-                            </span>
-                            <div>
-                              <p className="text-xs text-zinc-200">{title}</p>
-                              <p className="mt-1 text-[11px] leading-5 text-zinc-500">{detail}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            </div>
-          </section>
-          <section id="control" className={styles.controlSection}>
-            <div className="mb-10 max-w-2xl">
-              <p className="mb-5 text-sm text-zinc-500">A clearer way to work an issue</p>
-              <h2 className="text-[clamp(2rem,4.5vw,3.25rem)] font-semibold leading-[1.08] tracking-[-0.04em]">
-                Know what happened.
-                <br />
-                Decide what happens next.
-              </h2>
-            </div>
-            <div className={styles.controlFrame}>
-              <PixelWave className={styles.framePixels} variant="frame" />
-              <div className={styles.controlBoard}>
-                <div className={styles.controlRow}>
-                  <div>
-                    <span className={styles.controlNumber}>01</span>
-                    <h3>Let the investigation do the legwork.</h3>
-                    <p>
-                      Payment records. Order history. Failed deliveries. axon checks the systems
-                      behind the issue and puts the facts in one place.
-                    </p>
-                  </div>
-                  <div className={styles.controlExample}>
-                    <p className="mb-4 text-[10px] text-zinc-500">Example investigation</p>
-                    {[
-                      ['Payment', 'Captured in the ledger'],
-                      ['Order', 'Still marked as failed'],
-                      ['Webhook', 'Delivery failed after 3 attempts'],
-                    ].map(([label, fact]) => (
-                      <div
-                        key={label}
-                        className="flex items-start justify-between gap-5 border-b border-white/[0.07] py-3 text-xs last:border-0"
-                      >
-                        <span className="text-zinc-500">{label}</span>
-                        <span className="text-right text-zinc-300">{fact}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div className={styles.controlRow}>
-                  <div>
-                    <span className={styles.controlNumber}>02</span>
-                    <h3>Give your team a useful next step.</h3>
-                    <p>
-                      See the diagnosis, the records that support it, and anything still unknown.
-                      Review the recommendation before deciding what happens next.
-                    </p>
-                  </div>
-                  <div className={styles.controlHandoff}>
-                    <TrazoIcon name="trace" size={52} className="mb-5" rotate={-8} />
-                    <p className="text-sm text-zinc-200">Retry the payment webhook</p>
-                    <p className="mt-3 text-xs leading-6 text-zinc-500">
-                      The payment succeeded. The order never received the update.
-                    </p>
-                    <p className="mt-6 border-t border-white/[0.08] pt-4 text-[11px] text-purple-300">
-                      A recommendation, ready for your review.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-          <section id="platform" className={styles.featureSection}>
-            <div className={styles.patternFrame}>
-              <PixelWave className={styles.framePixels} variant="frame" />
-              <div className={styles.featureInner}>
-                <p className="mb-5 text-sm text-zinc-400">Everything in one workspace</p>
-                <h2>Understand it. Trace it. Own it.</h2>
-                <p className={styles.sectionIntro}>
-                  From the first message to the recommended next step, keep the whole customer issue
-                  connected.
-                </p>
-                <div className={styles.featureGrid}>
-                  {features.map((feature) => (
-                    <Card
-                      key={feature.title}
-                      className={`${styles.featureCard} rounded-none border-0 bg-transparent text-white shadow-none`}
-                    >
-                      <div className={styles.featureVisual}>
-                        <TrazoIcon name={feature.sketch as DrawingName} size={64} rotate={-5} />
-                        <div className={styles.sampleLine}>
-                          {feature.sample.map((text) => (
-                            <span key={text}>{text}</span>
-                          ))}
-                        </div>
-                      </div>
-                      <CardHeader className={styles.featureText}>
-                        <CardTitle className="leading-6">{feature.title}</CardTitle>
-                        <p>{feature.description}</p>
-                      </CardHeader>
-                    </Card>
-                  ))}
-                </div>
-                <Button asChild variant="link" className={`${styles.textLink} h-auto p-0`}>
-                  <Link href="/login">
-                    Explore the workspace <ArrowUpRight size={15} />
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          </section>
-          <section className={styles.setup}>
-            <div className={styles.setupHeading}>
+        <div className={styles.pane}>
+          <h4>
+            <PixelIcon name="page" size={16} /> Knowledge
+          </h4>
+          <small>Published</small>
+          <p data-active>
+            Standard hours <em>v2</em>
+          </p>
+          <p>
+            Returns and refunds <em>v4</em>
+          </p>
+          <p>
+            Warranty terms <em>v1</em>
+          </p>
+          <small>Draft</small>
+          <p>
+            Winter hours <em>v3</em>
+          </p>
+          <p>
+            Gift wrapping <em>v1</em>
+          </p>
+          <small>Archived</small>
+          <p>
+            Launch hours <em>v1</em>
+          </p>
+        </div>
+        <div className={styles.pane}>
+          <h4>
+            <PixelIcon name="check" size={16} /> Policy
+          </h4>
+          <h5>Standard hours</h5>
+          <strong>Delivery</strong>
+          <p>Delivery takes 30 to 45 minutes. Weather can delay delivery.</p>
+          <strong>Before it is quoted</strong>
+          <ul>
+            <li>
+              <Check size={12} /> Right policy version
+            </li>
+            <li>
+              <Check size={12} /> Passage answers the question
+            </li>
+            <li>
+              <Check size={12} /> Still in effect
+            </li>
+          </ul>
+          <blockquote>
+            <small>Quoted</small>
+            Pickup is available at the front desk from 9 am to 6 pm.
+          </blockquote>
+        </div>
+        <div className={styles.pane}>
+          <h4>
+            <PixelIcon name="contact" size={16} /> Playground
+          </h4>
+          <div className={styles.line}>
+            <span className={styles.face}>
+              <PixelIcon name="person" size={16} />
+            </span>
+            <p>
+              <b>You</b> When is pickup available?
+            </p>
+          </div>
+          <div className={styles.line}>
+            <span className={styles.face} data-tone="dark">
+              <AstronautHelmet size={24} />
+            </span>
+            <p>
+              <b>Store support</b> Pickup is available at the front desk from 9 am to 6 pm.
+              <em>
+                <PixelIcon name="page" size={14} /> Store FAQ, Pickup
+              </em>
+            </p>
+          </div>
+          <div className={styles.line}>
+            <span className={styles.face}>
+              <PixelIcon name="person" size={16} />
+            </span>
+            <p>
+              <b>You</b> Is parking available?
+            </p>
+          </div>
+          <div className={styles.line}>
+            <span className={styles.face} data-tone="dark">
+              <AstronautHelmet size={24} />
+            </span>
+            <p>
+              <b>Store support</b> I couldn’t verify that. Please ask the support team to review
+              your question.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const QUESTIONS = Array.from({ length: 110 }, (_, i) => [Math.floor(i / 5), i % 5] as const)
+
+/**
+ * Public page. Every claim here maps to something the bot path does today, and
+ * every mock shows a state the product can produce (docs/direction.md).
+ */
+export function Landing({ signupOpen }: { signupOpen: boolean }) {
+  const start = signupOpen
+    ? { href: '/signup' as const, label: 'Create a workspace' }
+    : { href: '/login' as const, label: 'Open workspace' }
+
+  const setups = [
+    {
+      name: 'Try it',
+      size: 'Laptop',
+      note: 'Synthetic data, nothing to pay for',
+      link: { href: '#ask' as const, label: 'Ask the example bot' },
+      art: null,
+      points: [
+        'Node.js 22 and Docker',
+        'Local retrieval models',
+        'No AI provider key',
+        'Sample policy included',
+        'Sample customer app',
+      ],
+    },
+    {
+      name: 'Pilot',
+      badge: 'Start here',
+      size: 'One host',
+      note: 'For a private pilot with your team',
+      link: start,
+      art: 'ridge' as const,
+      points: [
+        'Everything on one machine',
+        'Automatic HTTPS',
+        'Restricted database role',
+        'A separate key for every bot',
+        'Deployment runbook',
+      ],
+    },
+    {
+      name: 'Operate it',
+      size: 'Your stack',
+      note: 'Run both services yourself',
+      link: { href: '#integrate' as const, label: 'See the request' },
+      art: 'fringe' as const,
+      points: [
+        'Your Postgres with pgvector',
+        'Your Redis',
+        'Your network and secrets',
+        'Readiness endpoint',
+        'Optional hosted models',
+      ],
+    },
+  ]
+
+  return (
+    <div className={styles.page} id="top" data-public>
+      <a href="#main" className={styles.skip}>
+        Skip to content
+      </a>
+
+      <header className={styles.header}>
+        <div className={styles.frame}>
+          <Link href="/" className={styles.logo} aria-label="Axon home">
+            <AstronautHelmet size={32} />
+            Axon
+          </Link>
+          <nav aria-label="Main navigation" className={styles.nav}>
+            <a href="#platform" className={styles.tab}>
+              Product
+            </a>
+            <a href="#features" className={styles.tab}>
+              Features
+            </a>
+            <a href="#integrate" className={styles.tab}>
+              Integrate
+            </a>
+            <a href="#faq" className={styles.tab}>
+              FAQ
+            </a>
+            <TabLink href="/login" tone="lilac" arrow="cream">
+              Sign in
+            </TabLink>
+          </nav>
+        </div>
+      </header>
+      <Seam />
+
+      <main id="main">
+        <section className={styles.hero}>
+          <StitchCanvas pattern="valley" className={styles.valley} />
+          <div className={styles.frame}>
+            <p className={styles.label}>Customer support bot</p>
+            <h1>
+              Answers from your policy, <span>never from thin air</span>
+            </h1>
+            <p className={styles.lead}>
+              Publish what your team already knows. Axon quotes it to customers, shows the source,
+              and calls a person when it can’t.
+            </p>
+            <AskCard />
+            <p className={styles.or}>
+              or <Link href={start.href}>{start.label.toLowerCase()}</Link>
+            </p>
+            <Astronaut play className={styles.astronaut} />
+          </div>
+        </section>
+        <Seam />
+
+        <section aria-labelledby="topics">
+          <div className={`${styles.frame} ${styles.bar}`}>
+            <h2 id="topics">If you can write it down, your bot can quote it</h2>
+            <TabLink href="#how">See how it works</TabLink>
+          </div>
+          <Seam />
+          <div className={styles.frame}>
+            <ul className={styles.topics}>
+              {TOPICS.map((topic) => (
+                <li key={topic.name}>
+                  <PixelIcon name={topic.icon} /> {topic.name}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        <Seam />
+
+        <section id="platform">
+          <div className={styles.frame}>
+            <div className={styles.split}>
               <div>
-                <p className={styles.kicker}>START WITH CLARITY</p>
+                <p className={styles.label}>Product</p>
                 <h2>
-                  Make support
-                  <br />
-                  feel connected.
+                  One place for the policy.{' '}
+                  <span>The bot, the test and the record sit beside it.</span>
                 </h2>
               </div>
               <p>
-                Your team already has the judgment. Give them the context and evidence to use it
-                well.
+                Write a policy, publish it, then ask it the questions your customers will. You see
+                the exact passage behind each answer before anyone else does.
               </p>
             </div>
-            <div className={styles.setupColumns}>
-              <div className={styles.steps}>
-                {[
-                  {
-                    title: 'Bring the issue into focus',
-                    text: 'Open a conversation to see the customer’s messages, priority, queue, and context together.',
-                  },
-                  {
-                    title: 'Review the investigation',
-                    text: 'Run shadow triage or investigation. Inspect the evidence and follow the recommended next step.',
-                  },
-                ].map((step, i) => (
-                  <div key={step.title} className={styles.step}>
-                    <span>{i + 1}</span>
-                    <div>
-                      <h3>{step.title}</h3>
-                      <p>{step.text}</p>
-                    </div>
-                  </div>
-                ))}
-                <Button asChild variant="link" className={`${styles.textLink} h-auto p-0`}>
-                  <Link href="/login">
-                    Open your workspace <ArrowUpRight size={15} />
-                  </Link>
-                </Button>
+            <ProductWindow />
+            <div className={styles.captions}>
+              <div>
+                <h3>Knowledge</h3>
+                <p>Plain Markdown, one topic per heading. Every version is kept.</p>
               </div>
-              <div className={styles.setupPreviewFrame}>
-                <PixelWave className={styles.framePixels} variant="frame" />
-                <Card className={`${styles.setupPreview} text-white`}>
-                  <span className={styles.setupBadge}>YOUR SUPPORT WORKSPACE</span>
-                  <div className={styles.setupTerminal}>
-                    <p className="flex items-center gap-2">
-                      <TrazoIcon name="investigate" size={21} />
-                      axon / investigation
-                    </p>
-                    <p className="mt-5 flex items-center gap-2 text-purple-300">
-                      <TrazoIcon name="check" size={18} />
-                      Issue classified
-                    </p>
-                    <p className="mt-2 flex items-center gap-2 text-purple-300">
-                      <TrazoIcon name="check" size={18} />
-                      System evidence gathered
-                    </p>
-                    <p className="mt-2 flex items-center gap-2 text-purple-300">
-                      <TrazoIcon name="check" size={18} />
-                      Recommendation ready
-                    </p>
-                  </div>
-                  <div className={styles.setupStatus}>
-                    <span className={styles.statusDot} />
-                    Clear context. Human control.
-                  </div>
-                  <p>No business action executes in shadow mode.</p>
-                </Card>
+              <div>
+                <h3>Policy</h3>
+                <p>A passage has to answer the question and still be in effect.</p>
+              </div>
+              <div>
+                <h3>Playground</h3>
+                <p>Test questions stay separate from real customer traffic.</p>
               </div>
             </div>
-          </section>
-          <section className={styles.closing}>
-            <div className={styles.closingContent}>
-              <h2 className={styles.quote}>
-                Good support starts
-                <br />
-                with understanding.
-              </h2>
-              <p className={styles.closingCaption}>A LITTLE CONTEXT FOR BETTER DECISIONS</p>
-              <div className={styles.creator}>
-                <span className={styles.creatorMark}>
-                  <TrazoIcon name="mark" size={25} color="#fff" />
+          </div>
+        </section>
+        <Seam />
+
+        <section id="features">
+          <div className={`${styles.frame} ${styles.pad}`}>
+            <div className={styles.split} data-align="end">
+              <div>
+                <p className={styles.label}>Features</p>
+                <h2>
+                  Everything support needs. <span>Nothing made up.</span>
+                </h2>
+              </div>
+              <TabLink href={start.href}>{start.label}</TabLink>
+            </div>
+            <LandingFeatures />
+          </div>
+        </section>
+
+        <section id="how" className={styles.dark}>
+          <div className={styles.center}>
+            <p className={styles.label}>How it works</p>
+            <h2>
+              From scattered questions <span>to one steady answer</span>
+            </h2>
+            <p>Start with a single FAQ. A guided tour walks you through each screen.</p>
+          </div>
+          <div className={styles.flow} aria-hidden="true">
+            <StitchCanvas pattern="flow" className={styles.fill} />
+            {(['delivery', 'returns', 'hours', 'gifts', 'warranty', 'payments'] as const).map(
+              (name) => (
+                <span key={name} className={styles.tile}>
+                  <PixelIcon name={name} size={24} />
                 </span>
-                <div>
-                  <strong>Built for the people who help people.</strong>
-                  <small>Made by Somil</small>
-                </div>
-              </div>
-              <p className={styles.closingNote}>
-                Your workspace. Your policies. <span>Your control.</span>
+              ),
+            )}
+            {(['page', 'person', 'check', 'key'] as const).map((name) => (
+              <span key={name} className={`${styles.tile} ${styles.lane}`}>
+                <PixelIcon name={name} size={24} />
+              </span>
+            ))}
+            <Astronaut className={styles.landed} />
+          </div>
+          <ol className={styles.steps}>
+            <li>
+              <Marks count={1} className={styles.marks} />
+              <h3>Publish a policy</h3>
+              <p>Paste your FAQ, review the draft and publish the version you trust.</p>
+            </li>
+            <li>
+              <Marks count={2} className={styles.marks} />
+              <h3>Test your bot</h3>
+              <p>Ask one thing it knows and one it doesn’t. Check both outcomes.</p>
+            </li>
+            <li>
+              <Marks count={3} className={styles.marks} />
+              <h3>Connect your app</h3>
+              <p>Copy a key to your backend and send the first real question.</p>
+            </li>
+          </ol>
+        </section>
+
+        <section id="integrate">
+          <div className={`${styles.frame} ${styles.pad} ${styles.integrate}`}>
+            <div>
+              <p className={styles.label}>Integrate</p>
+              <h2>
+                One request from your backend. <span>Your login stays yours.</span>
+              </h2>
+              <p>
+                You authenticate the customer. Axon returns an answer with its source, or a handoff
+                for your own support flow. Retry with the same ID and it counts once.
               </p>
-              <div className={styles.closingActions}>
-                <Button asChild variant="ghost">
-                  <a href="#platform">
-                    Explore the platform <ArrowUpRight size={13} />
-                  </a>
-                </Button>
-                <Button asChild variant="ghost">
-                  <Link href="/login">
-                    Sign in <ArrowUpRight size={13} />
-                  </Link>
-                </Button>
+            </div>
+            <div className={`${styles.code} ${styles.sewn}`}>
+              <p>
+                <PixelIcon name="page" size={16} /> server.js
+              </p>
+              <pre tabIndex={0} aria-label="Example Node.js request">
+                <code>{REQUEST}</code>
+              </pre>
+            </div>
+          </div>
+        </section>
+        <Seam />
+
+        <section aria-labelledby="promise">
+          <div className={styles.frame}>
+            <div className={styles.promise}>
+              <p className={styles.label}>Our promise</p>
+              <h2 id="promise">
+                If it isn’t in your policy, the bot won’t say it.{' '}
+                <span>
+                  It tells the customer it couldn’t verify an answer, and leaves the question to
+                  someone who can.
+                </span>
+              </h2>
+            </div>
+            <div className={styles.proof}>
+              <div>
+                <span className={styles.face}>
+                  <AstronautHelmet size={34} />
+                </span>
+                <p>
+                  <b>Read-only by design</b>
+                  It cannot issue refunds or change an order.
+                </p>
+              </div>
+              <div>
+                <p>An example week, question by question</p>
+                <StitchPlot
+                  cols={22}
+                  rows={5}
+                  tones={[
+                    { color: '#d3b5fc', cells: QUESTIONS.slice(0, 86) },
+                    { color: '#4d3a78', cells: QUESTIONS.slice(86) },
+                  ]}
+                />
+                <p className={styles.legend}>
+                  <span>86 answered from policy</span>
+                  <span>24 handed to a person</span>
+                </p>
+                <small>Illustrative numbers, not a benchmark.</small>
               </div>
             </div>
-            <div className={styles.moonStage}>
-              <Image
-                src="/footer-moon.png"
-                alt=""
-                width={2172}
-                height={724}
-                sizes="(max-width: 1160px) 100vw, 1160px"
-                className={styles.moonImage}
-              />
-              <Button asChild className={styles.moonAction}>
-                <Link href="/login">
-                  Start with axon <ArrowUpRight size={13} />
-                </Link>
-              </Button>
+          </div>
+        </section>
+        <Seam />
+
+        <section id="run">
+          <div className={`${styles.frame} ${styles.pad}`}>
+            <div className={styles.center}>
+              <p className={styles.label}>Self-hosted</p>
+              <h2>
+                Runs where you do. <span>On servers you control.</span>
+              </h2>
+              <p>Begin on a laptop and move to your own infrastructure when you’re ready.</p>
             </div>
-          </section>
-        </main>
-      </div>
+            <div className={styles.setups}>
+              {setups.map((setup) => (
+                <article key={setup.name} className={styles.sewn} data-art={setup.art ?? 'loose'}>
+                  <div className={styles.art} aria-hidden="true">
+                    {setup.art ? (
+                      <StitchCanvas pattern={setup.art} className={styles.fill} />
+                    ) : (
+                      <StitchPlot
+                        cols={16}
+                        rows={8}
+                        className={styles.fill}
+                        tones={[
+                          {
+                            color: '#8a5cd6',
+                            cells: [
+                              [4, 3],
+                              [11, 2],
+                              [8, 4],
+                              [3, 5],
+                              [12, 5],
+                            ],
+                          },
+                        ]}
+                      />
+                    )}
+                  </div>
+                  <h3>
+                    {setup.name} {setup.badge && <em>{setup.badge}</em>}
+                  </h3>
+                  <strong>{setup.size}</strong>
+                  <p>{setup.note}</p>
+                  <TabLink
+                    href={setup.link.href}
+                    tone={setup.art === 'ridge' ? 'cream' : 'lilac'}
+                    arrow={setup.art === 'ridge' ? 'lilac' : 'pale'}
+                    wide
+                  >
+                    {setup.link.label}
+                  </TabLink>
+                  <ul>
+                    {setup.points.map((point) => (
+                      <li key={point}>
+                        <Check size={15} aria-hidden /> {point}
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+        <Seam />
+
+        <section id="faq">
+          <div className={`${styles.frame} ${styles.pad}`}>
+            <div className={styles.center}>
+              <p className={styles.label}>FAQ</p>
+              <h2>
+                Questions, answered. <span>From the source.</span>
+              </h2>
+            </div>
+            <div className={styles.faq}>
+              {FAQ.map((item, i) => (
+                <details key={item.q} name="faq" open={i === 0}>
+                  <summary>
+                    {item.q} <Plus size={18} aria-hidden />
+                  </summary>
+                  <p>{item.a}</p>
+                </details>
+              ))}
+            </div>
+            <p className={styles.more}>
+              Rather see it?{' '}
+              <a href="#ask">
+                Ask the example bot <ArrowRight size={14} aria-hidden />
+              </a>
+            </p>
+          </div>
+        </section>
+
+        <section className={styles.closing}>
+          <StitchCanvas pattern="moonrise" className={styles.fill} />
+          <Astronaut asleep className={styles.resting} />
+          <p className={styles.label}>Get started</p>
+          <h2>
+            Start with one FAQ. <br />
+            Ask it something hard.
+          </h2>
+          <p>
+            {signupOpen
+              ? 'Publish it, test it, and see exactly what your customers would.'
+              : 'New workspaces are by invitation for now.'}
+          </p>
+          <div className={styles.actions}>
+            <TabLink href={start.href}>{start.label}</TabLink>
+            <a href="#ask" className={styles.tab} data-tone="ghost">
+              Try the example
+            </a>
+          </div>
+        </section>
+      </main>
+
+      <footer className={styles.footer}>
+        <div className={styles.columns}>
+          <p>Customer support answers your app can cite.</p>
+          <nav aria-label="Product">
+            <h2 className={styles.label}>Product</h2>
+            <a href="#platform">Playground</a>
+            <a href="#features">Features</a>
+            <a href="#how">How it works</a>
+          </nav>
+          <nav aria-label="Developers">
+            <h2 className={styles.label}>Developers</h2>
+            <a href="#integrate">Integrate</a>
+            <a href="#run">Self-hosting</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+          <nav aria-label="Account">
+            <h2 className={styles.label}>Account</h2>
+            <Link href="/login">Sign in</Link>
+            {signupOpen && <Link href="/signup">Create a workspace</Link>}
+          </nav>
+        </div>
+        <div className={styles.credit}>
+          <p>© 2026 Axon. All rights reserved.</p>
+          <p>Made by Somil</p>
+        </div>
+        <StitchCanvas word="Axon" cell={9} className={styles.wordmark} />
+      </footer>
     </div>
   )
 }

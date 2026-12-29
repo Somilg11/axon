@@ -1,4 +1,4 @@
-import { it, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { faqExcerpt } from '../src/faq.js'
 it('selects one full applicable section and keeps its qualifier', () => {
   const source =
@@ -30,4 +30,28 @@ it('hands off on conflicting, incomplete or oversized sections', () => {
       { id: 'a', content: 'Delivery ' + 'word '.repeat(200) },
     ]),
   ).toBeNull()
+})
+
+describe('natural phrasing', () => {
+  const source = [
+    '# Opening hours\nWe are at the counter from 9 am to 6 pm.',
+    '# Returns\nSend an item back within 30 days for a full refund.',
+    '# Delivery\nDelivery takes 30 to 45 minutes.',
+  ].join('\n\n')
+  const hits = [{ id: 'chunk', content: source }]
+  const ask = (question: string) => faqExcerpt(question, source, hits)?.text ?? null
+
+  it.each([
+    ['What are your opening hours?', 'We are at the counter from 9 am to 6 pm.'],
+    ['What is the return policy?', 'Send an item back within 30 days for a full refund.'],
+    ['How long do deliveries take?', 'Delivery takes 30 to 45 minutes.'],
+  ])('answers %s', (question, answer) => expect(ask(question)).toBe(answer))
+
+  it.each([
+    'How much does delivery cost?',
+    'Is delivery free?',
+    'Can I return an opened item without a receipt?',
+    'Where is parking?',
+    'Do you deliver on Sundays?',
+  ])('still hands off %s', (question) => expect(ask(question)).toBeNull())
 })

@@ -124,7 +124,7 @@ function KnowledgeWorkspace() {
   }
 
   return (
-    <div className="workspace-page space-y-4">
+    <div className="workspace-page space-y-3">
       <PageHeading
         title="Knowledge"
         description="Publish the support policies your bots can quote."

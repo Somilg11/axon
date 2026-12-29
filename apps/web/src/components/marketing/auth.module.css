@@ -1,0 +1,110 @@
+/* Sign-in, signup and 404 share the landing page's linen and stitched ground. */
+.root {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  overflow: clip;
+  background: var(--linen) #21153d;
+  color: var(--cream);
+}
+.valley {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  width: 100%;
+  height: min(600px, 66dvh);
+}
+.root[data-low] .valley {
+  height: 24dvh;
+}
+.root[data-low] .center {
+  padding-bottom: 26dvh;
+}
+.header {
+  display: flex;
+  align-items: center;
+  height: 72px;
+  border-bottom: 1px dashed #ffffff33;
+  padding-inline: clamp(20px, 10vw, 144px);
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+}
+.center {
+  display: flex;
+  min-height: calc(100dvh - 72px);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px 64px;
+}
+/* A cream patch. Shared form controls read these tokens, so they turn light with it. */
+.card {
+  --background: #f7f1ff;
+  --foreground: #20123f;
+  --card: #fffdff;
+  --card-foreground: #20123f;
+  --muted-foreground: #64567f;
+  --accent: #e6d6fd;
+  --accent-foreground: #20123f;
+  --border: #c6b5e4;
+  --input: #b39fd8;
+  --ring: #5b2bb0;
+  --destructive: #a52a2a;
+  position: relative;
+  width: 100%;
+  max-width: 404px;
+  border-radius: 9px;
+  padding: 30px 28px 26px;
+  background: var(--cream);
+  box-shadow: 0 24px 60px -18px #06021499;
+  color: var(--foreground);
+}
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px dashed var(--hem);
+  border-radius: 5px;
+  pointer-events: none;
+}
+.card :global(:is([data-slot='input'], [data-slot='select-trigger'])) {
+  background: #fffdff;
+}
+.greeter {
+  margin-bottom: 20px;
+}
+.word {
+  width: min(460px, 82vw);
+  height: clamp(126px, 24dvh, 196px);
+  margin-bottom: 28px;
+}
+.message {
+  max-width: 460px;
+  text-align: center;
+}
+.message h1 {
+  font-family: var(--font-serif);
+  font-size: clamp(36px, 8vw, 56px);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.message p {
+  margin-top: 16px;
+  color: #d9cdef;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 28px;
+}

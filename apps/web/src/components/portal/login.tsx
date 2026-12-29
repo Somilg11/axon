@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react'
@@ -9,14 +10,23 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Choice } from '@/components/ui/choice'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Separator } from '@/components/ui/separator'
 import { AuthShell } from '@/components/marketing/auth-shell'
-import styles from '@/components/marketing/landing.module.css'
-import { TrazoIcon } from '@/components/marketing/trazo-icon'
+
+/** Only signup and multi-organization sign-in need the select, so plain sign-in skips its code. */
+const Choice = dynamic(() => import('@/components/ui/choice').then((m) => m.Choice), {
+  loading: () => <Skeleton className="h-9" />,
+})
 
 /** Separate credential and MFA steps; session tokens never enter JavaScript storage. */
-export function LoginForm({ signup = false }: { signup?: boolean }) {
+export function LoginForm({
+  signup = false,
+  signupOpen = true,
+}: {
+  signup?: boolean
+  signupOpen?: boolean
+}) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -83,27 +93,21 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
   }
   return (
     <AuthShell>
-      <Card className="rounded-none border-0 bg-transparent text-white shadow-none">
-        <CardHeader className="items-center px-0 pb-7 pt-3 text-center">
-          <div className="mb-6 flex size-14 items-center justify-center rounded-2xl border border-purple-300/70 bg-[#7955d9] text-white shadow-[inset_0_1px_0_#d3c2ff88,inset_0_-4px_0_#513398,0_0_0_4px_#141217]">
-            <TrazoIcon name="mark" size={37} color="#fff" />
-          </div>
-          <p className="mb-3 font-mono text-[10px] tracking-[0.16em] text-purple-300">
-            YOUR SUPPORT WORKSPACE
-          </p>
-          <CardTitle className="text-[27px] font-semibold tracking-[-0.04em]">
+      <Card className="rounded-none border-0 bg-transparent shadow-none">
+        <CardHeader className="px-0 pb-5 pt-0">
+          <CardTitle className="font-serif text-[38px] font-normal leading-none tracking-[-0.025em]">
             {mfa ? 'Verify it’s you' : signup ? 'Create your workspace' : 'Welcome back'}
           </CardTitle>
-          <CardDescription className="mt-2 text-sm leading-6">
+          <CardDescription className="text-[13px] leading-5">
             {mfa
               ? 'Enter the six-digit code from your authenticator app.'
               : signup
-                ? 'A clearer picture of every customer issue starts here.'
-                : 'Sign in and bring your support together.'}
+                ? 'Publish a policy and test your first bot.'
+                : 'Sign in to your support workspace.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="px-0">
-          <form onSubmit={submit} className="space-y-5" aria-busy={busy}>
+          <form onSubmit={submit} className="space-y-3.5" aria-busy={busy}>
             {error && (
               <Alert variant="destructive">
                 <AlertCircle />
@@ -111,7 +115,7 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
               </Alert>
             )}
             {mfa ? (
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="code">Authentication code</Label>
                 <Input
                   id="code"
@@ -122,7 +126,7 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
                   autoComplete="one-time-code"
                   required
                   autoFocus
-                  className="h-11 tracking-[0.5em]"
+                  className="h-9 tracking-[0.5em]"
                   aria-describedby="code-hint"
                 />
                 <p id="code-hint" className="text-muted-foreground text-xs">
@@ -133,7 +137,7 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
               <>
                 {signup && (
                   <>
-                    <div className="space-y-2">
+                    <div className="space-y-1.5">
                       <Label htmlFor="name">Full name</Label>
                       <Input
                         id="name"
@@ -143,10 +147,10 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
                         minLength={2}
                         maxLength={100}
                         disabled={busy}
-                        className="h-11"
+                        className="h-9"
                       />
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-1.5">
                       <Label htmlFor="organizationName">Organization name</Label>
                       <Input
                         id="organizationName"
@@ -156,12 +160,12 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
                         minLength={2}
                         maxLength={120}
                         disabled={busy}
-                        className="h-11"
+                        className="h-9"
                       />
                     </div>
                   </>
                 )}
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <Label htmlFor="email">Work email</Label>
                   <Input
                     id="email"
@@ -174,10 +178,10 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
                     maxLength={254}
                     required
                     disabled={busy}
-                    className="h-11"
+                    className="h-9"
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <Label htmlFor="password">Password</Label>
                   <div className="relative">
                     <Input
@@ -189,13 +193,13 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
                       minLength={signup ? 12 : 1}
                       maxLength={signup ? 128 : 1024}
                       disabled={busy}
-                      className="h-11 pr-12"
+                      className="h-9 pr-12"
                     />
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="absolute right-1 top-1.5"
+                      className="absolute right-0.5 top-0.5"
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                       aria-pressed={showPassword}
                       onClick={() => setShowPassword((current) => !current)}
@@ -207,7 +211,7 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
                 {signup && (
                   <>
                     <p className="text-muted-foreground text-xs">Use at least 12 characters.</p>
-                    <div className="space-y-2">
+                    <div className="space-y-1.5">
                       <Label htmlFor="confirmPassword">Confirm password</Label>
                       <Input
                         id="confirmPassword"
@@ -218,10 +222,10 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
                         minLength={12}
                         maxLength={128}
                         disabled={busy}
-                        className="h-11"
+                        className="h-9"
                       />
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-1.5">
                       <Label>Data region</Label>
                       <Choice
                         label="Data region"
@@ -232,7 +236,7 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
                           { value: 'EU', label: 'European Union' },
                           { value: 'US', label: 'United States' },
                         ]}
-                        className="h-11 w-full"
+                        className="h-9 w-full"
                       />
                       <input type="hidden" name="dataRegion" value={organization || 'IN'} />
                       <p className="text-muted-foreground text-xs leading-5">
@@ -242,7 +246,7 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
                   </>
                 )}
                 {organizations.length > 0 && (
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     <Label>Organization</Label>
                     <Choice
                       label="Organization"
@@ -255,7 +259,7 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
                 )}
               </>
             )}
-            <Button type="submit" disabled={busy} className={`${styles.authSubmit} h-11 w-full`}>
+            <Button type="submit" disabled={busy} className="h-10 w-full">
               {busy ? (
                 <>
                   <Loader2 className="animate-spin" />
@@ -271,22 +275,24 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
           </form>
         </CardContent>
       </Card>
-      <p className="mt-6 text-center text-sm text-zinc-400">
-        {signup ? 'Already have a workspace?' : 'New to axon?'}{' '}
-        <Button asChild variant="link" className="h-auto px-1 text-purple-300">
-          <Link href={signup ? '/login' : '/signup'}>
-            {signup ? 'Sign in' : 'Create a workspace'}
-          </Link>
-        </Button>
-      </p>
-      <Separator className="my-6" />
-      <p className="text-center text-xs leading-6 text-zinc-500">
+      {(signup || signupOpen) && (
+        <p className="text-muted-foreground mt-4 text-center text-[13px]">
+          {signup ? 'Already have a workspace?' : 'New to Axon?'}{' '}
+          <Button asChild variant="link" className="text-foreground h-auto px-1">
+            <Link href={signup ? '/login' : '/signup'}>
+              {signup ? 'Sign in' : 'Create a workspace'}
+            </Link>
+          </Button>
+        </p>
+      )}
+      <Separator className="my-4 h-0 border-t bg-transparent" />
+      <p className="text-muted-foreground text-center text-xs leading-5">
         {signup
-          ? 'Your new workspace starts in shadow mode. No business action executes automatically.'
+          ? 'Bots are read-only. They cannot issue refunds or change an order.'
           : 'Your workspace administrator manages team access.'}
       </p>
       {!signup && process.env.NODE_ENV === 'development' && (
-        <p className="mt-5 rounded-lg border border-dashed border-[#252525] p-3 text-center text-[11px] leading-5 text-zinc-500">
+        <p className="border-input text-muted-foreground mt-5 rounded-lg border border-dashed p-3 text-center text-[11px] leading-5">
           Local demo: <code>owner@acme.test</code>
           <br />
           Password: <code>axon-dev-password</code>

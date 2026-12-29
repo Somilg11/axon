@@ -1,0 +1,24 @@
+# Caddy obtains certificates and overwrites X-Forwarded-For from outside clients.
+{$PORTAL_DOMAIN} {
+	request_body {
+		max_size 2MB
+	}
+	reverse_proxy web:3000
+}
+
+# Only the integration endpoint is public. Health, metrics and operator routes are not.
+{$API_DOMAIN} {
+	@chat {
+		method POST
+		path /v1/chat
+	}
+	handle @chat {
+		request_body {
+			max_size 8KB
+		}
+		reverse_proxy api:4000
+	}
+	handle {
+		respond 404
+	}
+}

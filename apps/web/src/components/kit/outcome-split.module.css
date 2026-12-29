@@ -1,0 +1,52 @@
+.bar {
+  display: flex;
+  gap: 3px;
+  height: 44px;
+}
+.bar i {
+  flex-basis: 6px;
+  border-radius: 4px;
+  transition: flex-grow 420ms var(--ease-glide);
+}
+.bar [data-part='quoted'] {
+  background: var(--quoted);
+}
+.bar [data-part='handoff'] {
+  background: var(--handoff);
+}
+.root dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 14px;
+}
+.root dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.root dt::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--handoff);
+}
+.root [data-part='quoted'] dt::before {
+  background: var(--quoted);
+}
+.root dd {
+  margin-top: 2px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.root dd span {
+  margin-left: 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+}

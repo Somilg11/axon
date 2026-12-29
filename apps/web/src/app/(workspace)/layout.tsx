@@ -5,9 +5,9 @@ import { SessionProvider } from '@/components/portal/session'
 
 /** Protected pages are dynamic; credentials and tenant data never enter the shared Next.js cache. */
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
-  await requireSession()
+  const initial = await requireSession()
   return (
-    <SessionProvider>
+    <SessionProvider initial={initial}>
       <WorkspaceTour>
         <AppShell>{children}</AppShell>
       </WorkspaceTour>

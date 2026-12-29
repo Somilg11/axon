@@ -7,21 +7,16 @@ import { botPath, parseBotPath } from '@/lib/bot-routes'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import {
-  Bot,
-  LayoutDashboard,
-  KeyRound,
   ArrowLeft,
-  Activity,
-  BookOpen,
   Loader2,
-  MoreHorizontal,
   LogOut,
-  UserRound,
   Menu,
-  MessagesSquare,
-  ShieldCheck,
+  Moon,
+  MoreHorizontal,
+  Sun,
+  UserRound,
 } from 'lucide-react'
-import { AxonMark } from '@/components/ui/axon-mark'
+import { AxonLogo } from '@/components/ui/axon-logo'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -30,9 +25,13 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
+import { toggleTheme } from '@/lib/theme'
 import { useSession } from '@/components/portal/session'
 import { Button } from '@/components/ui/button'
-import { TrazoIcon } from '@/components/marketing/trazo-icon'
+import { Glide } from '@/components/ui/glide'
+import { PixelIcon, type PixelIconName } from '@/components/marketing/stitch/pixel-icon'
+import { Marks } from '@/components/marketing/stitch/stitch-plot'
+import { TourLauncher } from '@/components/portal/workspace-tour'
 import styles from '@/components/portal/workspace.module.css'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -46,12 +45,12 @@ import {
 } from '@/components/ui/sheet'
 
 const NAVIGATION = [
-  { href: '/dashboard', label: 'Overview', icon: LayoutDashboard, color: 'text-indigo-300' },
-  { href: '/bots', label: 'Bots', icon: AxonMark, color: 'text-cyan-300' },
-  { href: '/conversations', label: 'Conversations', icon: MessagesSquare, color: 'text-amber-300' },
-  { href: '/runs', label: 'Run history', icon: Activity, color: 'text-teal-300' },
-  { href: '/knowledge', label: 'Knowledge', icon: BookOpen, color: 'text-violet-300' },
-] as const
+  { href: '/dashboard', label: 'Overview', icon: 'overview' },
+  { href: '/bots', label: 'Bots', icon: 'bot' },
+  { href: '/conversations', label: 'Conversations', icon: 'contact' },
+  { href: '/runs', label: 'Run history', icon: 'hours' },
+  { href: '/knowledge', label: 'Knowledge', icon: 'page' },
+] as const satisfies { href: string; label: string; icon: PixelIconName }[]
 
 function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
   const route = parseBotPath(pathname)
@@ -68,50 +67,38 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate: ()
         {
           href: botPath(route.id, 'integration'),
           label: 'Integration',
-          icon: KeyRound,
-          color: 'text-cyan-300',
+          icon: 'key' as const,
         },
         {
           href: botPath(route.id, 'usage'),
           label: 'Usage',
-          icon: Activity,
-          color: 'text-teal-300',
+          icon: 'chart' as const,
         },
         {
           href: botPath(route.id, 'playground'),
           label: 'Playground',
-          icon: Bot,
-          color: 'text-violet-300',
+          icon: 'contact' as const,
         },
       ]
     : NAVIGATION
 
   return (
     <div className="flex h-full flex-col p-3">
-      <Link
-        href="/conversations"
-        onClick={onNavigate}
-        className="mb-4 flex items-center gap-2.5 px-2 py-2 text-sm font-semibold tracking-tight"
-      >
-        <span className={styles.brand}>
-          <TrazoIcon name="mark" size={23} color="#fff" />
-        </span>
-        axon
-        <Badge variant="outline" className="ml-auto text-[9px]">
-          WORKSPACE
-        </Badge>
+      <Link href="/dashboard" onClick={onNavigate} className="mb-5 flex h-8 items-center px-2">
+        <AxonLogo />
       </Link>
-      <p className="text-muted-foreground mb-3 truncate px-3 text-[10px] font-medium tracking-widest">
+      <p className="text-muted-foreground mb-2 truncate px-2 text-[13px]">
         {route
           ? (current?.name ?? (bots.data || bots.error ? 'Bot unavailable' : 'Loading bot…'))
-          : 'WORKSPACE'}
+          : 'Workspace'}
       </p>
-      <nav aria-label="Workspace navigation" className="space-y-1">
+      <nav aria-label="Workspace navigation" className="relative isolate -mx-3">
+        <Glide selector="[aria-current=page]" className="rounded-none!" />
         {route && (
           <Button
             asChild
             variant="ghost"
-            className="text-muted-foreground mb-3 h-8 w-full justify-start gap-2 px-2 text-xs"
+            className="text-muted-foreground mb-1.5 h-7 w-full justify-start gap-2 rounded-none px-5 text-xs"
           >
             <Link href="/dashboard" onClick={onNavigate}>
               <ArrowLeft size={14} />
@@ -125,34 +112,25 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate: ()
             asChild
             variant="ghost"
             className={cn(
-              'h-8 w-full justify-start gap-2 px-2 text-[13px]',
-              pathname.startsWith(item.href) && 'bg-accent text-foreground',
+              'text-muted-foreground h-10 w-full justify-start gap-3 rounded-none px-5 text-sm hover:bg-transparent [&_svg]:size-4',
+              pathname.startsWith(item.href) && 'text-foreground [&_svg]:text-brand',
             )}
           >
             <Link
               href={item.href}
+              prefetch
               onClick={onNavigate}
               aria-current={pathname.startsWith(item.href) ? 'page' : undefined}
             >
-              <item.icon size={15} className={item.color} />
+              <PixelIcon name={item.icon} size={16} />
               {item.label}
             </Link>
           </Button>
         ))}
       </nav>
-      <div className="mt-auto pt-8">
-        <div className={styles.note}>
-          <div className="relative">
-            <p className="flex items-center gap-2 text-xs font-medium">
-              <ShieldCheck className="size-3.5 text-teal-300" />
-              You&apos;re in control
-            </p>
-            <p className="text-muted-foreground mt-2 text-[11px] leading-5">
-              Shadow agents investigate and recommend. Your team decides what happens next.
-            </p>
-          </div>
-        </div>
-      </div>
+      <p className="border-border text-muted-foreground mt-auto border-t px-2 pt-2.5 text-xs leading-[18px]">
+        Bots quote your published policy. Anything else goes to your team.
+      </p>
     </div>
   )
 }
@@ -185,23 +163,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         Skip to content
       </a>
-      <aside className="border-border sticky top-0 hidden h-dvh w-[208px] shrink-0 border-r bg-[#0c0c0e] lg:block">
+      <aside className="sticky top-0 hidden h-dvh w-[224px] shrink-0 border-r lg:block">
         <Navigation pathname={pathname} onNavigate={() => setOpen(false)} />
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="border-border bg-background/90 sticky top-0 z-30 flex h-12 items-center gap-2 border-b px-3 backdrop-blur sm:gap-3 sm:px-4">
+        <header className="bg-background/90 sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 backdrop-blur sm:gap-3 sm:px-4">
+          <Marks className="text-brand absolute -bottom-[7px] -left-[7.5px] size-3.5 max-lg:hidden" />
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button
                 variant="ghost"
                 size="icon"
                 aria-label="Open navigation"
-                className="size-10 lg:hidden"
+                className="size-9 lg:hidden"
               >
                 <Menu />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className={styles.workspace + ' w-[280px] p-0'}>
+            <SheetContent side="left" className={styles.workspace + ' w-[248px] p-0'}>
               <SheetHeader className="sr-only">
                 <SheetTitle>Workspace navigation</SheetTitle>
                 <SheetDescription>Navigate your support workspace.</SheetDescription>
@@ -211,29 +190,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Sheet>
           <span
             aria-label="Current workspace"
-            className="text-muted-foreground max-w-44 truncate text-xs"
+            className="text-muted-foreground max-w-44 truncate text-[13px]"
           >
             {session.workspaceId === 'ws_0Y3K7D7K3DM15MW8TFBJRP4F08'
               ? 'Demo workspace'
               : session.workspaceName}
           </span>
           <Badge variant="outline" className="hidden sm:inline-flex">
-            SHADOW MODE
+            Shadow mode
           </Badge>
-          <div className="ml-auto flex items-center gap-3">
-            <Badge className="hidden border-0 bg-purple-400/15 px-2.5 py-1 text-[10px] font-medium tracking-wide text-purple-300 sm:inline-flex">
-              {session.user.memberships[0]?.role.replaceAll('_', ' ')}
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <TourLauncher />
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Switch between light and dark"
+              title="Switch between light and dark"
+              onClick={toggleTheme}
+            >
+              <Moon className="dark:hidden" />
+              <Sun className="hidden dark:block" />
+            </Button>
+            <Badge variant="outline" className="hidden capitalize sm:inline-flex">
+              {session.user.memberships[0]?.role.replaceAll('_', ' ').toLowerCase()}
             </Badge>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="size-10" aria-label="Account menu">
+                <Button variant="ghost" size="icon" className="size-8" aria-label="Account menu">
                   <MoreHorizontal size={18} />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem asChild>
                   <Link href="/profile">
-                    <UserRound className="text-violet-300" />
+                    <UserRound className="text-muted-foreground" />
                     Profile
                   </Link>
                 </DropdownMenuItem>
@@ -264,7 +254,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
         <main id="workspace-main" className="relative min-w-0" key={session.workspaceId}>
-          <div className={styles.content}>{children}</div>
+          {children}
         </main>
       </div>
     </div>

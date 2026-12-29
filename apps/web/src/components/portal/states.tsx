@@ -29,7 +29,7 @@ export function DashboardSkeleton() {
     <div role="status" aria-label="Loading dashboard" className="space-y-4">
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-[94px]" />
+          <Skeleton key={i} className="h-[104px]" />
         ))}
       </div>
       <Skeleton className="h-[78px]" />
@@ -54,7 +54,7 @@ export function ListSkeleton({ rows = 6, rowHeight = 68 }: { rows?: number; rowH
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton
           key={i}
-          className="border-border w-full rounded-none border-b"
+          className="border-border bg-muted/40 w-full rounded-none border-b"
           style={{ height: rowHeight }}
         />
       ))}
@@ -67,7 +67,7 @@ export function UsageSkeleton() {
     <div role="status" aria-label="Loading bot usage" className="space-y-4">
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-[114px]" />
+          <Skeleton key={i} className="h-[104px]" />
         ))}
       </div>
       <Panel title="Daily outcomes">
@@ -77,14 +77,14 @@ export function UsageSkeleton() {
       </Panel>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Traffic and reliability">
-          <Skeleton className="h-[220px]" />
+          <Skeleton className="h-[170px]" />
         </Panel>
         <Panel title="Provider usage">
-          <Skeleton className="h-[220px]" />
+          <Skeleton className="h-[170px]" />
         </Panel>
       </div>
       <Skeleton className="h-10" />
-      <Skeleton className="h-[104px]" />
+      <Skeleton className="h-[66px]" />
     </div>
   )
 }
@@ -93,11 +93,11 @@ export function IdentitySkeleton() {
     <section
       role="status"
       aria-label="Loading identity"
-      className="flex h-[216px] flex-col items-center justify-center gap-2 py-4"
+      className="flex h-[132px] flex-col items-center justify-center gap-1.5 py-2"
     >
-      <Skeleton className="mb-2 size-20 rounded-full" />
-      <Skeleton className="h-7 w-36" />
-      <Skeleton className="h-5 w-44" />
+      <Skeleton className="mb-1.5 size-11 rounded-lg" />
+      <Skeleton className="h-5 w-36" />
+      <Skeleton className="h-4 w-44" />
       <Skeleton className="mt-1 h-5 w-24" />
     </section>
   )
@@ -107,9 +107,9 @@ export function ProfileStatsSkeleton() {
     <div role="status" aria-label="Loading workspace activity" className="space-y-3">
       <div className="surface divide-border grid divide-y sm:grid-cols-4 sm:divide-x sm:divide-y-0">
         {Array.from({ length: 4 }, (_, i) => (
-          <div className="px-5 py-4" key={i}>
+          <div className="px-3.5 py-2.5" key={i}>
             <Skeleton className="h-4 w-28" />
-            <Skeleton className="mt-2 h-7 w-12" />
+            <Skeleton className="mt-1 h-6 w-12" />
           </div>
         ))}
       </div>
@@ -122,10 +122,10 @@ export function BotCardsSkeleton() {
     <div
       role="status"
       aria-label="Loading bots"
-      className="grid min-h-[240px] gap-4 sm:grid-cols-2 xl:grid-cols-3"
+      className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
     >
       {Array.from({ length: 3 }, (_, i) => (
-        <Skeleton key={i} className="h-[240px]" />
+        <Skeleton key={i} className="h-[92px]" />
       ))}
     </div>
   )
