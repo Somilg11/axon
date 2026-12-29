@@ -2,10 +2,16 @@
 @source '../../../../packages/ui/src';
 @import 'tw-animate-css';
 @font-face {
-  font-family: 'Axon Sans';
-  src: url('/fonts/geist-latin.woff2') format('woff2');
+  font-family: 'Archivo';
+  src: url('/fonts/archivo-latin.woff2') format('woff2');
   font-display: swap;
-  font-weight: 100 900;
+  font-weight: 400 700;
+  font-stretch: 62% 125%;
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  src: url('/fonts/instrument-serif-latin.woff2') format('woff2');
+  font-display: swap;
 }
 @font-face {
   font-family: 'Axon Mono';
@@ -16,8 +22,10 @@
 
 /**
  * AXON design tokens. The workspace and the public pages share one theme:
- *   · Night violet, never pure black, with a moonlight lilac primary.
- *   · Structure comes from type and rules, not from boxing every block.
+ *   · Public pages are violet linen with lilac and cream fabric laid on top. The workspace
+ *     is the calm version: flat lavender or flat violet, one typeface, no stitched art.
+ *   · Structure is sewn: dashed seams between areas, a running stitch inside patches.
+ *   · Archivo everywhere. Instrument Serif is for public headlines only.
  *   · Mint and peach mean answered and handed off. They are never decoration
  *     next to data.
  *   · Motion is short, explains what moved, and stops for people who ask for less.
@@ -26,26 +34,76 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  color-scheme: light;
+  --background: #f7f3ff;
+  --foreground: #20123f;
+  --card: #fdfbff;
+  --card-foreground: #20123f;
+  --popover: #fffdff;
+  --popover-foreground: #20123f;
+  --primary: #20123f;
+  --primary-foreground: #f7f1ff;
+  --secondary: #efe8fc;
+  --secondary-foreground: #20123f;
+  --muted: #eae1f9;
+  --muted-foreground: #64567f;
+  --accent: #e9ddfc;
+  --accent-foreground: #20123f;
+  --destructive: #b3322f;
+  --destructive-foreground: #fffdff;
+  --border: #cdbfe5;
+  --input: #b7a6d8;
+  --ring: #5b2bb0;
+  --selected: #e2d3fb;
+
+  --brand: #5b2bb0;
+  --quoted: #1f8a5f;
+  --handoff: #c2700f;
+  --danger-text: #a52a2a;
+  --success: #14704b;
+  --warning: #8f500a;
+  --info: #2c5a9e;
+
+  /* The astronaut needs a darker suit to be seen on light cloth. */
+  --suit: #cbb5f0;
+  --suit-shade: #9d82cf;
+
+  /* Fabric patches on the public pages: cream cloth, its ink, and the thread along its hem. */
+  --cream: #f7f1ff;
+  --ink: #20123f;
+  --ink-soft: #64567f;
+  --plum: #5b2bb0;
+  --hem: #20123f38;
+  --linen: radial-gradient(#0a051a59 0.8px, transparent 1.1px) 0 0 / 4px 4px;
+
+  --radius: 0.4rem;
+  --ease-glide: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* The workspace follows the visitor's choice. Public pages are always the night version. */
+.dark,
+:root:has([data-public]) {
   color-scheme: dark;
-  --background: #0c0913;
-  --foreground: #f1eef6;
-  --card: #15111e;
-  --card-foreground: #f1eef6;
-  --popover: #1c1628;
-  --popover-foreground: #f1eef6;
+  --background: #1c1235;
+  --foreground: #f7f1ff;
+  --card: #241844;
+  --card-foreground: #f7f1ff;
+  --popover: #2b1d50;
+  --popover-foreground: #f7f1ff;
   --primary: #d3b5fc;
-  --primary-foreground: #0c0913;
-  --secondary: #15111e;
-  --secondary-foreground: #f1eef6;
-  --muted: #1d1828;
-  --muted-foreground: #a9a2b5;
-  --accent: #282037;
-  --accent-foreground: #f1eef6;
+  --primary-foreground: #20123f;
+  --secondary: #170e2d;
+  --secondary-foreground: #f7f1ff;
+  --muted: #2b1e4d;
+  --muted-foreground: #b5a7d1;
+  --accent: #33245f;
+  --accent-foreground: #f7f1ff;
   --destructive: #ff8f8f;
-  --destructive-foreground: #0c0913;
-  --border: #2a2337;
-  --input: #42385a;
+  --destructive-foreground: #20123f;
+  --border: #4b3a75;
+  --input: #5f4b8f;
   --ring: #d3b5fc;
+  --selected: #3c2a70;
 
   --brand: #d3b5fc;
   --quoted: #7ed9ae;
@@ -55,8 +113,8 @@
   --warning: #ffc889;
   --info: #9fbfe8;
 
-  --radius: 0.5rem;
-  --ease-glide: cubic-bezier(0.32, 0.72, 0, 1);
+  --suit: #f4effc;
+  --suit-shade: #b7a5da;
 }
 
 @theme inline {
@@ -89,7 +147,8 @@
   --radius-lg: calc(var(--radius) + 2px);
 
   --font-sans:
-    'Axon Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    'Archivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
   --font-mono: 'Axon Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
 
   /* Fast and eased-out. Linear never bounces. */
@@ -97,8 +156,20 @@
 }
 
 @layer base {
-  * {
+  /* Every seam is dashed. Fields keep a solid edge so they read as somewhere to type. */
+  *,
+  ::before,
+  ::after {
     @apply border-border;
+    --tw-border-style: dashed;
+  }
+  :is(
+    [data-slot='input'],
+    [data-slot='textarea'],
+    [data-slot='select-trigger'],
+    [data-slot='checkbox']
+  ) {
+    --tw-border-style: solid;
   }
 
   html {
@@ -111,6 +182,7 @@
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.5;
+    letter-spacing: -0.008em;
   }
 
   /* Numeric columns — timings, costs, token counts — stay aligned. */
@@ -157,6 +229,23 @@
 }
 
 @layer components {
+  /* A running stitch just inside the edge of a button or patch. */
+  .thread {
+    position: relative;
+  }
+  .thread::after {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border: 1px dashed color-mix(in srgb, currentColor 38%, transparent);
+    border-radius: calc(var(--radius) - 3px);
+    pointer-events: none;
+  }
+  .label-caps {
+    font-stretch: 82%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
   .surface {
     @apply bg-card border-border rounded-lg border;
   }

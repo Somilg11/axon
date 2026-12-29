@@ -54,7 +54,7 @@ export function ListSkeleton({ rows = 6, rowHeight = 68 }: { rows?: number; rowH
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton
           key={i}
-          className="border-border w-full rounded-none border-b"
+          className="border-border bg-muted/40 w-full rounded-none border-b"
           style={{ height: rowHeight }}
         />
       ))}

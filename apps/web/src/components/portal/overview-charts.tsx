@@ -13,10 +13,10 @@ export function BotCharts({ data, widen }: { data: v1.bots.Overview; widen?: () 
     return (
       <section
         data-tour="cascade"
-        className="bg-secondary flex items-center justify-between gap-6 rounded-xl px-6 py-8"
+        className="bg-card flex items-center justify-between gap-6 rounded-lg border px-6 py-8"
       >
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">No questions in this period</h2>
+          <h2 className="text-lg font-medium tracking-[-0.03em]">No questions in this period</h2>
           <p className="text-muted-foreground mt-1 max-w-md">
             Once customers ask something, this shows how much your policy answered and how much went
             to your team.

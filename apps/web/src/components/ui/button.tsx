@@ -4,9 +4,8 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 /**
- * Linear's buttons are compact (28–32px), lightly rounded, and quiet — the page
- * carries the hierarchy, not the controls. Transitions are 120ms so the UI
- * feels immediate rather than animated.
+ * Buttons are compact fabric tabs. The main action is a sewn lilac patch with a caps
+ * label; quieter ones are an outline or nothing at all.
  */
 const buttonVariants = cva(
   cn(
@@ -18,11 +17,12 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-[#e2ceff]',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-accent',
+        default: 'thread label-caps bg-primary text-primary-foreground hover:bg-primary/85',
+        secondary: 'thread bg-secondary text-secondary-foreground hover:bg-accent',
         outline: 'border border-input bg-transparent hover:bg-accent hover:text-accent-foreground',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
-        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+        destructive:
+          'thread label-caps bg-destructive text-destructive-foreground hover:bg-destructive/90',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {

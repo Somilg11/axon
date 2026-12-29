@@ -107,7 +107,7 @@ export function UsageCalendar({ rows }: { rows: v1.bots.Activity['daily'] }) {
                 <span
                   role="rowheader"
                   aria-colindex={1}
-                  className="bg-card text-muted-foreground sticky left-0 z-10 grid h-6 items-center text-[10px]"
+                  className="bg-background text-muted-foreground sticky left-0 z-10 grid h-6 items-center text-[10px]"
                 >
                   {weekday % 2 ? day : <span className="sr-only">{day}</span>}
                 </span>

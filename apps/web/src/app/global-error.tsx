@@ -5,13 +5,7 @@
  * app styling or provider is available. Deliberately inline-styled and
  * dependency-free: if the root layout is broken, importing from it is not safe.
  */
-export default function GlobalError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string }
-  reset: () => void
-}) {
+export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
   return (
     <html lang="en">
       <body
@@ -21,31 +15,33 @@ export default function GlobalError({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#08090a',
-          color: '#f7f8f8',
+          background: '#21153d',
+          color: '#f7f1ff',
           fontFamily: 'system-ui, sans-serif',
           fontSize: 14,
         }}
       >
-        <div style={{ maxWidth: 420, padding: 24 }}>
-          <h1 style={{ fontSize: 15, fontWeight: 500, margin: '0 0 8px' }}>Application error</h1>
-          <p style={{ color: '#8a8f98', margin: '0 0 16px' }}>
-            axon failed to start rendering. The error has been logged.
+        <div style={{ maxWidth: 420, padding: 24, textAlign: 'center' }}>
+          <h1 style={{ font: '400 44px/1 "Instrument Serif", Georgia, serif', margin: '0 0 14px' }}>
+            Axon could not start
+          </h1>
+          <p style={{ color: '#c9bbe4', margin: '0 0 16px' }}>
+            The page failed before it could load. Your saved data is unchanged.
           </p>
           {error.digest && (
-            <p style={{ color: '#8a8f98', fontFamily: 'monospace', fontSize: 12 }}>
+            <p style={{ color: '#c9bbe4', fontFamily: 'monospace', fontSize: 12 }}>
               Reference: {error.digest}
             </p>
           )}
           <button
-            onClick={reset}
+            onClick={() => window.location.reload()}
             style={{
               marginTop: 8,
-              background: '#5e6ad2',
-              color: '#fff',
+              background: '#d3b5fc',
+              color: '#20123f',
               border: 0,
               borderRadius: 6,
-              padding: '6px 12px',
+              padding: '12px 22px',
               fontSize: 13,
               cursor: 'pointer',
             }}

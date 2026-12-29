@@ -6,10 +6,10 @@
   animation: float 7s ease-in-out infinite;
 }
 .w {
-  fill: #f4effc;
+  fill: var(--suit);
 }
 .s {
-  fill: #b7a5da;
+  fill: var(--suit-shade);
 }
 .v {
   fill: #2a1d4a;

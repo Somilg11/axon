@@ -109,14 +109,14 @@ export function WorkspaceBootstrap() {
       role="status"
       aria-label="Loading workspace"
     >
-      <div className="bg-secondary sticky top-0 hidden h-dvh w-[220px] shrink-0 p-4 lg:block">
+      <div className="sticky top-0 hidden h-dvh w-[224px] shrink-0 border-r p-4 lg:block">
         <Skeleton className="mb-8 h-8 w-28" />
         {Array.from({ length: 5 }, (_, i) => (
           <Skeleton className="mb-2 h-8" key={i} />
         ))}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex h-12 items-center justify-between px-4">
+        <div className="flex h-14 items-center justify-between border-b px-4">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="size-8" />
         </div>

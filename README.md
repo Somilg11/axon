@@ -19,7 +19,7 @@ verify the answer. Your app stays in charge of authentication and human routing.
 
 Screenshots use synthetic data from a local Axon workspace.
 
-![Axon landing page with a small pixel astronaut floating above the moon](docs/screenshots/landing.webp)
+![Axon landing page with a sample question box above a cross-stitched violet valley](docs/screenshots/landing.webp)
 
 **Publish a policy → create a bot → test it → connect your backend → review traffic.**
 
@@ -56,9 +56,11 @@ traffic appears in Usage.
 ### Workspace overview
 
 See message volume, answers, handoffs and errors over time. A replayable guide
-points new operators to each control.
+points new operators to each control. The workspace has a light and a dark theme.
 
 ![Workspace overview with outcome metrics, the answered and handed-off split, and daily activity](docs/screenshots/overview.webp)
+
+![The same overview in the dark theme](docs/screenshots/overview-dark.webp)
 
 <details>
 <summary>More screens: bots, knowledge, usage, conversations, run history and profile</summary>
@@ -150,5 +152,8 @@ and restricted application connections configured. Do not point tests at product
 
 Proprietary. All rights reserved. Decorative SVGs use
 [Trazo](https://trazo.akoder.xyz/) under the MIT license; see
-[the included attribution](apps/web/public/credits/Trazo-LICENSE.txt). Geist Mono uses the
-[SIL Open Font License](apps/web/public/credits/Geist-Mono-OFL.txt).
+[the included attribution](apps/web/public/credits/Trazo-LICENSE.txt). Geist Mono,
+Archivo and Instrument Serif use the SIL Open Font License
+([Geist Mono](apps/web/public/credits/Geist-Mono-OFL.txt),
+[Archivo](apps/web/public/credits/Archivo-OFL.txt),
+[Instrument Serif](apps/web/public/credits/Instrument-Serif-OFL.txt)).

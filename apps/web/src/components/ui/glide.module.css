@@ -3,8 +3,8 @@
   top: 0;
   left: 0;
   z-index: 0;
-  border-radius: 7px;
-  background: var(--accent);
+  border-radius: 6px;
+  background: var(--selected);
   opacity: 0;
   pointer-events: none;
 }

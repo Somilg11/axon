@@ -7,18 +7,14 @@ import { botPath, parseBotPath } from '@/lib/bot-routes'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import {
-  Bot,
-  LayoutDashboard,
-  KeyRound,
   ArrowLeft,
-  Activity,
-  BookOpen,
   Loader2,
-  MoreHorizontal,
   LogOut,
-  UserRound,
   Menu,
-  MessagesSquare,
+  Moon,
+  MoreHorizontal,
+  Sun,
+  UserRound,
 } from 'lucide-react'
 import { AxonLogo } from '@/components/ui/axon-logo'
 import {
@@ -29,9 +25,12 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
+import { toggleTheme } from '@/lib/theme'
 import { useSession } from '@/components/portal/session'
 import { Button } from '@/components/ui/button'
 import { Glide } from '@/components/ui/glide'
+import { PixelIcon, type PixelIconName } from '@/components/marketing/stitch/pixel-icon'
+import { Marks } from '@/components/marketing/stitch/stitch-plot'
 import { TourLauncher } from '@/components/portal/workspace-tour'
 import styles from '@/components/portal/workspace.module.css'
 import { Badge } from '@/components/ui/badge'
@@ -46,12 +45,12 @@ import {
 } from '@/components/ui/sheet'
 
 const NAVIGATION = [
-  { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
-  { href: '/bots', label: 'Bots', icon: Bot },
-  { href: '/conversations', label: 'Conversations', icon: MessagesSquare },
-  { href: '/runs', label: 'Run history', icon: Activity },
-  { href: '/knowledge', label: 'Knowledge', icon: BookOpen },
-] as const
+  { href: '/dashboard', label: 'Overview', icon: 'overview' },
+  { href: '/bots', label: 'Bots', icon: 'bot' },
+  { href: '/conversations', label: 'Conversations', icon: 'contact' },
+  { href: '/runs', label: 'Run history', icon: 'hours' },
+  { href: '/knowledge', label: 'Knowledge', icon: 'page' },
+] as const satisfies { href: string; label: string; icon: PixelIconName }[]
 
 function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
   const route = parseBotPath(pathname)
@@ -68,17 +67,17 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate: ()
         {
           href: botPath(route.id, 'integration'),
           label: 'Integration',
-          icon: KeyRound,
+          icon: 'key' as const,
         },
         {
           href: botPath(route.id, 'usage'),
           label: 'Usage',
-          icon: Activity,
+          icon: 'chart' as const,
         },
         {
           href: botPath(route.id, 'playground'),
           label: 'Playground',
-          icon: Bot,
+          icon: 'contact' as const,
         },
       ]
     : NAVIGATION
@@ -88,18 +87,18 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate: ()
       <Link href="/dashboard" onClick={onNavigate} className="mb-5 flex h-8 items-center px-2">
         <AxonLogo />
       </Link>
-      <p className="text-muted-foreground mb-1.5 truncate px-2 text-[13px]">
+      <p className="text-muted-foreground mb-2 truncate px-2 text-[13px]">
         {route
           ? (current?.name ?? (bots.data || bots.error ? 'Bot unavailable' : 'Loading bot…'))
           : 'Workspace'}
       </p>
-      <nav aria-label="Workspace navigation" className="relative isolate space-y-px">
-        <Glide selector="[aria-current=page]" />
+      <nav aria-label="Workspace navigation" className="relative isolate -mx-3">
+        <Glide selector="[aria-current=page]" className="rounded-none!" />
         {route && (
           <Button
             asChild
             variant="ghost"
-            className="text-muted-foreground mb-1.5 h-7 w-full justify-start gap-2 px-2 text-xs"
+            className="text-muted-foreground mb-1.5 h-7 w-full justify-start gap-2 rounded-none px-5 text-xs"
           >
             <Link href="/dashboard" onClick={onNavigate}>
               <ArrowLeft size={14} />
@@ -113,8 +112,8 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate: ()
             asChild
             variant="ghost"
             className={cn(
-              'text-muted-foreground h-[34px] w-full justify-start gap-2.5 px-2.5 text-sm hover:bg-transparent',
-              pathname.startsWith(item.href) && 'text-foreground font-semibold',
+              'text-muted-foreground h-10 w-full justify-start gap-3 rounded-none px-5 text-sm hover:bg-transparent [&_svg]:size-4',
+              pathname.startsWith(item.href) && 'text-foreground [&_svg]:text-brand',
             )}
           >
             <Link
@@ -123,7 +122,7 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate: ()
               onClick={onNavigate}
               aria-current={pathname.startsWith(item.href) ? 'page' : undefined}
             >
-              <item.icon />
+              <PixelIcon name={item.icon} size={16} />
               {item.label}
             </Link>
           </Button>
@@ -164,11 +163,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         Skip to content
       </a>
-      <aside className="border-border bg-secondary sticky top-0 hidden h-dvh w-[220px] shrink-0 lg:block">
+      <aside className="sticky top-0 hidden h-dvh w-[224px] shrink-0 border-r lg:block">
         <Navigation pathname={pathname} onNavigate={() => setOpen(false)} />
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="bg-background/90 sticky top-0 z-30 flex h-12 items-center gap-2 px-3 backdrop-blur sm:gap-3 sm:px-4">
+        <header className="bg-background/90 sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 backdrop-blur sm:gap-3 sm:px-4">
+          <Marks className="text-brand absolute -bottom-[7px] -left-[7.5px] size-3.5 max-lg:hidden" />
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button
@@ -201,6 +201,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Badge>
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <TourLauncher />
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Switch between light and dark"
+              title="Switch between light and dark"
+              onClick={toggleTheme}
+            >
+              <Moon className="dark:hidden" />
+              <Sun className="hidden dark:block" />
+            </Button>
             <Badge variant="outline" className="hidden capitalize sm:inline-flex">
               {session.user.memberships[0]?.role.replaceAll('_', ' ').toLowerCase()}
             </Badge>

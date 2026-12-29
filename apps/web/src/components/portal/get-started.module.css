@@ -3,9 +3,10 @@
   grid-template-columns: minmax(200px, 2fr) minmax(0, 5fr);
   align-items: center;
   gap: 12px 28px;
-  border-radius: 12px;
-  padding: 16px 20px;
-  background: var(--secondary);
+  border: 1px dashed var(--border);
+  border-radius: 9px;
+  padding: 18px 22px;
+  background: var(--card);
 }
 .guide[data-compact] {
   grid-template-columns: minmax(0, 1fr);
@@ -25,8 +26,8 @@
 }
 .guide h2 {
   font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 550;
+  letter-spacing: -0.02em;
 }
 .guide header p {
   color: var(--muted-foreground);
@@ -56,7 +57,7 @@
   transition: width 400ms var(--ease-glide);
 }
 .guide li + li {
-  border-top: 1px solid var(--border);
+  border-top: 1px dashed var(--border);
 }
 .guide li button {
   display: flex;

@@ -14,7 +14,7 @@
   background: var(--background);
 }
 :is(.workspace, .overlay) :global(.workspace-page) {
-  padding: 16px 32px 56px;
+  padding: 32px 32px 64px;
   max-width: 1160px;
   margin-inline: auto;
 }
@@ -40,11 +40,19 @@
   box-shadow: none;
 }
 .workspace :global(.workspace-page h1) {
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
+  font-size: 27px;
+  font-weight: 500;
+  letter-spacing: -0.045em;
   line-height: 1.2;
   overflow-wrap: anywhere;
+}
+:is(.workspace, .overlay) :global([data-slot='panel'] > h2) {
+  font-size: 16px;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+}
+:is(.workspace, .overlay) :global([data-slot='tabs-trigger'][data-state='active']) {
+  color: var(--foreground);
 }
 :is(.workspace, .overlay) :global([data-slot='tabs-list']) {
   height: 32px;
@@ -53,6 +61,8 @@
   border-radius: 9px;
 }
 :is(.workspace, .overlay) :global([data-slot='tabs-trigger']) {
+  height: 100%;
+  padding-block: 0;
   border: 0;
   background: none;
   font-size: 13px;
@@ -128,7 +138,7 @@
   height: min(720px, calc(100dvh - 172px));
   min-height: 420px;
   background: var(--card);
-  border: 1px solid var(--border);
+  border: 1px dashed var(--border);
   border-radius: 8px;
   overflow: hidden;
 }

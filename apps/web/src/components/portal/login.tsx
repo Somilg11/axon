@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react'
@@ -9,10 +10,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Choice } from '@/components/ui/choice'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Separator } from '@/components/ui/separator'
 import { AuthShell } from '@/components/marketing/auth-shell'
-import styles from '@/components/marketing/auth.module.css'
+
+/** Only signup and multi-organization sign-in need the select, so plain sign-in skips its code. */
+const Choice = dynamic(() => import('@/components/ui/choice').then((m) => m.Choice), {
+  loading: () => <Skeleton className="h-9" />,
+})
 
 /** Separate credential and MFA steps; session tokens never enter JavaScript storage. */
 export function LoginForm({
@@ -90,7 +95,7 @@ export function LoginForm({
     <AuthShell>
       <Card className="rounded-none border-0 bg-transparent shadow-none">
         <CardHeader className="px-0 pb-5 pt-0">
-          <CardTitle className="text-lg font-semibold tracking-tight">
+          <CardTitle className="font-serif text-[38px] font-normal leading-none tracking-[-0.025em]">
             {mfa ? 'Verify it’s you' : signup ? 'Create your workspace' : 'Welcome back'}
           </CardTitle>
           <CardDescription className="text-[13px] leading-5">
@@ -254,7 +259,7 @@ export function LoginForm({
                 )}
               </>
             )}
-            <Button type="submit" disabled={busy} className={`${styles.submit} h-9 w-full`}>
+            <Button type="submit" disabled={busy} className="h-10 w-full">
               {busy ? (
                 <>
                   <Loader2 className="animate-spin" />
@@ -280,7 +285,7 @@ export function LoginForm({
           </Button>
         </p>
       )}
-      <Separator className="my-4" />
+      <Separator className="my-4 h-0 border-t bg-transparent" />
       <p className="text-muted-foreground text-center text-xs leading-5">
         {signup
           ? 'Bots are read-only. They cannot issue refunds or change an order.'

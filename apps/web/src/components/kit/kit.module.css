@@ -1,17 +1,17 @@
 .stats {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-block: 1px solid var(--border);
+  border: 1px dashed var(--border);
+  border-radius: 9px;
+  background: var(--card);
 }
 .stat {
   min-width: 0;
-  padding: 16px 20px;
-}
-.stat:first-child {
-  padding-left: 0;
+  padding: 20px 22px 18px;
 }
 .stat + .stat {
-  border-left: 1px solid var(--border);
+  border-left: 1px dashed var(--border);
 }
 .stat dt {
   color: var(--muted-foreground);
@@ -19,14 +19,14 @@
 }
 .stat dd {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 16px;
-  margin-top: 2px;
+  margin-top: 4px;
   font-size: 32px;
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.035em;
-  line-height: 1.2;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
 }
 .stat dd svg {
   width: 100%;
@@ -36,22 +36,23 @@
 }
 .stat polyline {
   fill: none;
-  stroke: var(--foreground);
+  stroke: var(--brand);
   stroke-width: 1.6;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 .stat p {
-  margin-top: 2px;
+  margin-top: 6px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .segments {
   position: relative;
   isolation: isolate;
   display: inline-flex;
-  border-radius: 9px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
   padding: 2px;
   background: var(--secondary);
 }
@@ -124,19 +125,17 @@
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .stat,
-  .stat:first-child {
-    padding: 12px 14px;
+  .stat {
+    padding: 16px;
   }
   .stat:nth-child(odd) {
     border-left: 0;
-    padding-left: 0;
   }
   .stat:nth-child(n + 3) {
-    border-top: 1px solid var(--border);
+    border-top: 1px dashed var(--border);
   }
   .stat dd {
-    font-size: 26px;
+    font-size: 28px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
